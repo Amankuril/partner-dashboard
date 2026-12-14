@@ -21,6 +21,7 @@ const own = async (req, id = req.params.id) => {
 
 /** Whether the outlet is taking orders right now, and why not. */
 export function liveState(o) {
+  if (o.missingFields().length) return { live: false, reason: 'offline' };
   const paused = o.pausedUntil && o.pausedUntil > new Date();
   if (!o.isAcceptingOrders) return { live: false, reason: 'offline' };
   if (paused) return { live: false, reason: 'paused', until: o.pausedUntil };
@@ -106,6 +107,7 @@ r.post('/', ah(async (req, res) => {
   assertValid(e);
   const o = new Outlet({ partnerId: req.partner._id, type: req.partner.type, name: str(b.name), outletCode: outletCode(b.name), logo: req.partner.logo });
   await apply(o, b, req.partner._id);
+  o.isAcceptingOrders = o.missingFields().length === 0;
   await o.save();
   await notify(req.partner._id, 'New outlet added', `${o.name} is live. Add its menu to start taking orders.`, 'system', '/outlets');
   res.status(201).json({ outlet: view(o) });

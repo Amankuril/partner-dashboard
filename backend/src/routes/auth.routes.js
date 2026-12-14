@@ -188,7 +188,7 @@ r.post('/register', requireOnboarding, ah(async (req, res) => {
     lastLoginAt: new Date(),
   });
 
-  const outletBase = { partnerId: partner._id, type, name: str(b.businessName), outletCode: outletCode(b.businessName), logo: b.logo, description: str(b.description), contactNumber: str(b.primaryContactNumber), email: str(b.ownerEmail) };
+  const outletBase = { partnerId: partner._id, type, name: str(b.businessName), outletCode: outletCode(b.businessName), logo: b.logo, description: str(b.description), contactNumber: str(b.primaryContactNumber), email: str(b.ownerEmail), isAcceptingOrders: false };
   const outlet = await Outlet.create(type === 'grocery'
     ? {
         ...outletBase,
@@ -198,6 +198,7 @@ r.post('/register', requireOnboarding, ah(async (req, res) => {
         formattedAddress: str(b.formattedAddress), latitude: Number(b.latitude), longitude: Number(b.longitude),
         openingTime: b.openingTime, closingTime: b.closingTime, estimatedDeliveryTimeMinutes: num(b.deliveryMinutes, 30), preparationTimeMinutes: 10,
         isVeg: food ? bool(b.pureVegRestaurant) : false,
+        isAcceptingOrders: true,
       }
     : outletBase);
   partner.currentOutletId = outlet._id;

@@ -1,0 +1,157 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/manrope';
+@import 'leaflet/dist/leaflet.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Every colour on screen comes from these variables, so light and dark stay in step.
+ * Brand: a deep teal-green (fresh food, money in the bank) on calm neutrals; amber marks warnings, rose marks errors.
+ */
+:root {
+  --bg: #f5f6f4;
+  --surface: #ffffff;
+  --surface-2: #f9faf8;
+  --surface-3: #eef0ec;
+  --border: #e3e6e1;
+  --border-strong: #cfd4cc;
+  --text: #151a17;
+  --text-2: #4b5550;
+  --text-3: #7c8680;
+  --brand: #0e7c66;
+  --brand-hover: #0b6654;
+  --brand-soft: #e3f2ee;
+  --brand-text: #0b6654;
+  --on-brand: #ffffff;
+  --success: #15803d;
+  --success-soft: #e6f4ea;
+  --warning: #b45309;
+  --warning-soft: #fdf1e1;
+  --danger: #be123c;
+  --danger-soft: #fce8ec;
+  --info: #1d4ed8;
+  --info-soft: #e6edfc;
+  --grid-line: rgba(20, 30, 25, 0.055);
+  --shadow-sm: 0 1px 2px rgba(16, 24, 20, 0.05);
+  --shadow: 0 1px 3px rgba(16, 24, 20, 0.06), 0 6px 16px -8px rgba(16, 24, 20, 0.1);
+  --shadow-lg: 0 12px 40px -12px rgba(16, 24, 20, 0.25);
+  --chart-1: #0e7c66;
+  --chart-2: #d97706;
+  --chart-3: #6366f1;
+  --chart-4: #db2777;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0c0f0e;
+  --surface: #141917;
+  --surface-2: #181e1c;
+  --surface-3: #1f2724;
+  --border: #252e2b;
+  --border-strong: #34403c;
+  --text: #ecf0ee;
+  --text-2: #a9b4af;
+  --text-3: #75817c;
+  --brand: #2bb896;
+  --brand-hover: #3fcaa8;
+  --brand-soft: rgba(43, 184, 150, 0.13);
+  --brand-text: #5fd3b5;
+  --on-brand: #04130f;
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.12);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --danger: #fb7185;
+  --danger-soft: rgba(251, 113, 133, 0.13);
+  --info: #93b4fd;
+  --info-soft: rgba(147, 180, 253, 0.13);
+  --grid-line: rgba(255, 255, 255, 0.045);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 6px 16px -8px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 16px 48px -12px rgba(0, 0, 0, 0.7);
+  --chart-1: #2bb896;
+  --chart-2: #f59e0b;
+  --chart-3: #818cf8;
+  --chart-4: #f472b6;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Manrope Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-2);
+  --color-ink-3: var(--text-3);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-text: var(--brand-text);
+  --color-on-brand: var(--on-brand);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-lg);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* The square grid behind the sign-in screens and page heroes. */
+.bg-grid {
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.bg-grid-fade {
+  mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
+}
+
+/* thin scrollbars that match the theme */
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+input[type='number']::-webkit-inner-spin-button { opacity: 0.4; }
+
+.leaflet-container { font-family: var(--font-sans); background: var(--surface-3); }
+.dark .leaflet-tile-pane { filter: brightness(0.72) contrast(1.15) saturate(0.6) hue-rotate(-8deg); }
+.leaflet-control-attribution { font-size: 10px !important; }
+
+@keyframes pd-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(6deg); } }
+.animate-ring { animation: pd-ring 1s ease-in-out infinite; }
+@keyframes pd-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.animate-in { animation: pd-in 0.18s ease-out; }
+@keyframes pd-slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.animate-slide { animation: pd-slide 0.2s ease-out; }
