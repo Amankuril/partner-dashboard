@@ -5,10 +5,10 @@ import AppLayout from './components/layout/AppLayout';
 import { Button, PageLoader, Spinner } from './components/ui';
 import Welcome from './pages/auth/Welcome';
 import Login from './pages/auth/Login';
-import Register from './pages/auth/Register';
 
 const page = name => lazy(() => import(`./pages/app/${name}.jsx`));
 const Legal = lazy(() => import('./pages/auth/Legal.jsx'));
+const Register = lazy(() => import('./pages/auth/Register.jsx'));
 
 const ROUTES = [
   ['dashboard', 'Dashboard'], ['orders', 'Orders'], ['notifications', 'Notifications'],

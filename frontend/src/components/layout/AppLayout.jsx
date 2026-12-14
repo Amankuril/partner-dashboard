@@ -303,6 +303,7 @@ export default function AppLayout() {
   };
   useEffect(() => { loadCounts(); const t = setInterval(loadCounts, 30000); return () => clearInterval(t); }, [outletId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadCounts(); }, [loc.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const on = () => loadCounts(); window.addEventListener('pd:counts', on); return () => window.removeEventListener('pd:counts', on); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const themeToggle = () => {
     const next = isDark ? 'light' : 'dark';
