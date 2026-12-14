@@ -9,7 +9,7 @@ export const cx = clsx;
 
 const BTN = {
   primary: 'bg-brand text-on-brand hover:bg-brand-hover shadow-sm',
-  secondary: 'bg-surface text-ink border border-line hover:bg-surface-2 hover:border-line-strong shadow-sm',
+  secondary: 'bg-surface text-ink border border-line-input hover:bg-surface-2 hover:border-line-strong shadow-sm',
   ghost: 'text-ink-2 hover:bg-surface-3 hover:text-ink',
   soft: 'bg-brand-soft text-brand-text hover:brightness-95',
   danger: 'bg-danger text-white hover:brightness-110 shadow-sm',
@@ -66,7 +66,7 @@ export function FieldError({ children }) {
 const inputCls = (error, extra) =>
   cx('w-full rounded-lg border bg-surface px-3 text-sm text-ink placeholder:text-ink-3 transition-colors outline-none',
     'focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:bg-surface-2 disabled:text-ink-3',
-    error ? 'border-danger' : 'border-line hover:border-line-strong', extra);
+    error ? 'border-danger' : 'border-line-input hover:border-line-strong', extra);
 
 /** A labelled input. `filter` cleans what is typed (see lib/validate KIND). */
 export function Field({ label, required, error, hint, help, filter, onChange, className, prefix, suffix, multiline, rows = 3, ...rest }) {
