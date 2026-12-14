@@ -6,7 +6,7 @@ const media = () => window.matchMedia('(prefers-color-scheme: dark)');
 
 /** Light, dark or follow the system. The choice is kept in the browser and (when signed in) on the account. */
 export function ThemeProvider({ children }) {
-  const [mode, setModeState] = useState(() => localStorage.getItem(KEY) || 'system');
+  const [mode, setModeState] = useState(() => localStorage.getItem(KEY) || 'light');
   const [systemDark, setSystemDark] = useState(() => media().matches);
 
   useEffect(() => {

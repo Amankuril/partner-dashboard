@@ -10,7 +10,7 @@
       // apply the saved theme before the first paint, so a dark-mode user never sees a white flash
       (function () {
         try {
-          var m = localStorage.getItem('pd.theme') || 'system';
+          var m = localStorage.getItem('pd.theme') || 'light';
           var dark = m === 'dark' || (m === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
           if (dark) document.documentElement.classList.add('dark');
         } catch (e) {}

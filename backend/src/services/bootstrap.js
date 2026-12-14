@@ -1,5 +1,6 @@
 import { Category } from '../models/Category.js';
-import { CmsPage, ItemBrand } from '../models/Misc.js';
+import { CmsPage, ItemBrand, Setting } from '../models/Misc.js';
+import { Partner } from '../models/Partner.js';
 import { CMS_PAGES, GLOBAL_CATEGORIES, ITEM_BRANDS } from '../data/defaults.js';
 
 /** Puts the platform's starting data in an empty database (platform categories, brands, policy pages). Safe to run again. */
@@ -22,4 +23,11 @@ export async function ensureDefaults() {
     added += r.upsertedCount;
   }
   if (added) console.log(`[seed] added ${added} default records`);
+
+  // one-time: light became the default theme; accounts still on the old 'system' default move to light
+  const mig = await Setting.updateOne({ key: 'migration.themeLightDefault' }, { $setOnInsert: { key: 'migration.themeLightDefault', value: new Date() } }, { upsert: true });
+  if (mig.upsertedCount) {
+    const r = await Partner.updateMany({ themeMode: 'system' }, { themeMode: 'light' });
+    if (r.modifiedCount) console.log(`[migrate] ${r.modifiedCount} accounts moved to the light theme`);
+  }
 }

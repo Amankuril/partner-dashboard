@@ -65,7 +65,7 @@ const partnerSchema = new mongoose.Schema(
 
     // preferences
     currentOutletId: { type: ObjectId, ref: 'Outlet', default: null },
-    themeMode: { type: String, enum: ['light', 'dark', 'system'], default: 'system' },
+    themeMode: { type: String, enum: ['light', 'dark', 'system'], default: 'light' },
     alertSettings: { type: Mixed, default: () => ({ sound: 'classic', volume: 80, repeat: true, desktop: true, autoAccept: false }) },
 
     termsAcceptedAt: Date,
