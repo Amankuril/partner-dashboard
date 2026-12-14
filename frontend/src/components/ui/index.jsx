@@ -392,7 +392,7 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, message, confir
   useEffect(() => { if (open) setText(''); }, [open]);
   const go = async () => {
     setBusy(true);
-    try { await onConfirm(text); onClose(); } finally { setBusy(false); }
+    try { await onConfirm(text); onClose(); } catch { /* the caller showed the error; keep the dialog open */ } finally { setBusy(false); }
   };
   return (
     <Modal open={open} onClose={onClose} title={title} size="sm"
