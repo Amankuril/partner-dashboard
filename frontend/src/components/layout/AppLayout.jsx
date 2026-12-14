@@ -67,7 +67,7 @@ function Sidebar({ collapsed, setCollapsed, counts }) {
   const v = useVocab();
   const nav = useNav(partner?.type, v);
   return (
-    <aside className={cx('fixed inset-y-0 left-0 z-30 flex flex-col border-r border-line bg-surface transition-[width] duration-200', collapsed ? 'w-[68px]' : 'w-[252px]')}>
+    <aside className={cx('theme-charcoal fixed inset-y-0 left-0 z-30 flex flex-col border-r border-line bg-surface transition-[width] duration-200', collapsed ? 'w-[68px]' : 'w-[252px]')}>
       <div className={cx('flex h-16 shrink-0 items-center border-b border-line', collapsed ? 'justify-center' : 'px-5')}>
         <Logo compact={collapsed} />
       </div>

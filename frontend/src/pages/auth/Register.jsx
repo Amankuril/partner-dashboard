@@ -238,33 +238,47 @@ export default function Register() {
 
       <div ref={top} className="relative">
         <div className="bg-grid bg-grid-fade pointer-events-none absolute inset-x-0 top-0 h-80" />
-        <div className="relative mx-auto grid max-w-6xl gap-8 px-6 py-10 lg:grid-cols-[260px_1fr]">
-          {/* stepper */}
+        <div className="relative mx-auto grid max-w-6xl gap-8 px-6 py-10 lg:grid-cols-[300px_1fr] lg:gap-12 xl:gap-16">
+          {/* stepper: a charcoal panel, so it reads as navigation and stays clear of the form */}
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <p className="text-sm font-medium text-brand-text">{grocery ? 'Grocery' : 'Restaurant'} partner sign-up</p>
-            <h1 className="mt-1 text-2xl font-bold text-ink">Set up your account</h1>
-            <p className="mt-1.5 text-[13px] text-ink-3">About 5 minutes. Your account goes live the moment you finish.</p>
-            <ol className="mt-7 space-y-1">
-              {steps.map((s, i) => {
-                const done = i < step;
-                const on = i === step;
-                return (
-                  <li key={s.title}>
-                    <button type="button" disabled={i > step} onClick={() => go(i)}
-                      className={cx('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors', on ? 'bg-surface shadow-[var(--shadow-sm)] ring-1 ring-line' : 'hover:bg-surface-3 disabled:hover:bg-transparent')}>
-                      <span className={cx('flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold', done ? 'border-brand bg-brand text-on-brand' : on ? 'border-brand text-brand-text' : 'border-line-strong text-ink-3')}>
-                        {done ? <Check className="size-4" strokeWidth={3} /> : i + 1}
-                      </span>
-                      <span className="min-w-0">
-                        <span className={cx('block text-sm font-semibold', on || done ? 'text-ink' : 'text-ink-3')}>{s.title}</span>
-                        <span className="block truncate text-xs text-ink-3">{s.sub}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            <Alert tone="brand" icon={ShieldCheck} className="mt-6 hidden lg:flex" title="Instant approval">No waiting for a review. Finish the form and your dashboard opens right away.</Alert>
+            <div className="theme-charcoal relative overflow-hidden rounded-2xl p-6 shadow-[var(--shadow-lg)] ring-1 ring-white/[0.06]">
+              <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_55%)]" />
+              <div className="pointer-events-none absolute -right-16 -top-16 size-44 rounded-full bg-brand/20 blur-3xl" />
+              <div className="relative">
+                <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-text">{grocery ? 'Grocery' : 'Restaurant'} partner sign-up</p>
+                <h1 className="mt-3 text-[22px] font-bold leading-tight text-ink">Set up your account</h1>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">About 5 minutes. Your account goes live the moment you finish.</p>
+
+                <div className="mt-5">
+                  <div className="mb-1.5 flex justify-between text-[11px] font-medium text-ink-3"><span>Step {step + 1} of {steps.length}</span><span className="tnum">{Math.round((step / steps.length) * 100)}% done</span></div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${Math.max(4, (step / steps.length) * 100)}%` }} /></div>
+                </div>
+
+                <ol className="mt-6">
+                  {steps.map((s, i) => {
+                    const done = i < step;
+                    const on = i === step;
+                    return (
+                      <li key={s.title} className="relative pb-2 last:pb-0">
+                        {i < steps.length - 1 && <span className={cx('absolute left-[27px] top-[46px] bottom-0 w-0.5 rounded-full', done ? 'bg-brand' : 'bg-line-strong')} />}
+                        <button type="button" disabled={i > step} onClick={() => go(i)}
+                          className={cx('relative flex w-full items-center gap-3.5 rounded-xl px-3 py-2.5 text-left transition-colors', on ? 'bg-surface-3 ring-1 ring-brand/40' : 'hover:bg-surface-2 disabled:cursor-not-allowed disabled:hover:bg-transparent')}>
+                          <span className={cx('flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors',
+                            done ? 'bg-brand text-on-brand' : on ? 'bg-brand text-on-brand ring-4 ring-brand/25' : 'border border-line-strong bg-surface text-ink-3')}>
+                            {done ? <Check className="size-4" strokeWidth={3} /> : i + 1}
+                          </span>
+                          <span className="min-w-0">
+                            <span className={cx('block text-sm font-semibold', on ? 'text-ink' : done ? 'text-ink-2' : 'text-ink-3')}>{s.title}</span>
+                            <span className="block truncate text-xs text-ink-3">{s.sub}</span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </div>
+            <Alert tone="brand" icon={ShieldCheck} className="mt-4 hidden lg:flex" title="Instant approval">No waiting for a review. Finish the form and your dashboard opens right away.</Alert>
           </aside>
 
           {/* form */}

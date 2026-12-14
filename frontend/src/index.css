@@ -128,6 +128,39 @@ h1, h2, h3, .font-display {
 .tnum { font-variant-numeric: tabular-nums; }
 
 /* The square grid behind the sign-in screens and page heroes. */
+/*
+ * Charcoal panels (the app sidebar, the sign-up stepper): the same tokens re-pointed at a dark palette,
+ * so every utility inside (bg-surface, text-ink, border-line, bg-brand-soft…) turns charcoal together.
+ * In dark mode the panel sits a step above the page background so it still reads as its own surface.
+ */
+.theme-charcoal {
+  --surface: #1c1f1e;
+  --surface-2: #222624;
+  --surface-3: #2a2f2d;
+  --border: #2d3230;
+  --border-strong: #3e4542;
+  --text: #f3f5f4;
+  --text-2: #b9c1bd;
+  --text-3: #858e8a;
+  --brand: #2bb896;
+  --brand-hover: #3fcaa8;
+  --brand-soft: rgba(43, 184, 150, 0.16);
+  --brand-text: #63d6b8;
+  --on-brand: #04130f;
+  --danger: #f43f5e;
+  --grid-line: rgba(255, 255, 255, 0.045);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+  background-color: var(--surface);
+  color: var(--text);
+}
+.dark .theme-charcoal {
+  --surface: #131716;
+  --surface-2: #191d1c;
+  --surface-3: #212624;
+  --border: #232a27;
+}
+
 .bg-grid {
   background-image:
     linear-gradient(var(--grid-line) 1px, transparent 1px),
