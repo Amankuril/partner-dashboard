@@ -62,7 +62,7 @@ export default function Zones() {
       <PageHeader title="Delivery Zones & Radius" subtitle={`Where you deliver. Each ${v.outlet} is placed in the zone that holds its map pin.`} actions={<Button icon={Plus} onClick={() => setEdit('new')}>New zone</Button>} />
       <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
         <Card padded={false} className="overflow-hidden">
-          <div style={{ height: 560 }} className="relative z-0">
+          <div className="relative z-0 h-[340px] sm:h-[460px] xl:h-[560px]">
             <MapContainer center={center} zoom={12} scrollWheelZoom style={{ height: '100%', width: '100%' }}>
               <TileLayer attribution='&copy; OpenStreetMap' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
               {data.zones.map((z, i) => (

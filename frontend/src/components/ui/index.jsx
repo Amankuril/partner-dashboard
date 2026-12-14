@@ -160,13 +160,13 @@ export function Chip({ on, onClick, children, icon: Icon, size = 'md' }) {
 /** Two to five options side by side (Savings / Current, Veg / Non-veg). */
 export function Segmented({ value, onChange, options, size = 'md', className }) {
   return (
-    <div className={cx('inline-flex rounded-lg border border-line bg-surface-2 p-0.5', className)}>
+    <div className={cx('no-scrollbar inline-flex max-w-full overflow-x-auto rounded-lg border border-line bg-surface-2 p-0.5', className)}>
       {options.map(o => {
         const v = typeof o === 'string' ? o : o.value;
         const l = typeof o === 'string' ? o : o.label;
         return (
           <button key={v} type="button" onClick={() => onChange(v)}
-            className={cx('rounded-md font-medium transition-all', size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3.5 text-[13px]', value === v ? 'bg-surface text-ink shadow-sm' : 'text-ink-3 hover:text-ink')}>
+            className={cx('shrink-0 whitespace-nowrap rounded-md font-medium transition-all', size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3.5 text-[13px]', value === v ? 'bg-surface text-ink shadow-sm' : 'text-ink-3 hover:text-ink')}>
             {l}
           </button>
         );
@@ -183,15 +183,15 @@ export function Card({ className, children, padded = true, ...rest }) {
 
 export function CardHeader({ title, subtitle, icon: Icon, action, className }) {
   return (
-    <div className={cx('mb-4 flex items-start justify-between gap-3', className)}>
-      <div className="flex min-w-0 items-start gap-3">
+    <div className={cx('mb-4 flex flex-wrap items-start justify-between gap-3', className)}>
+      <div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
         {Icon && <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-text"><Icon className="size-4" /></span>}
         <div className="min-w-0">
           <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
           {subtitle && <p className="mt-0.5 text-[13px] text-ink-3">{subtitle}</p>}
         </div>
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action && <div className="max-w-full shrink-0">{action}</div>}
     </div>
   );
 }
@@ -208,13 +208,13 @@ export function FormSection({ title, subtitle, icon, children, className, cols =
 
 export function PageHeader({ title, subtitle, actions, children }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6 sm:gap-4">
       <div className="min-w-0">
-        <h1 className="text-[22px] font-bold text-ink">{title}</h1>
+        <h1 className="text-xl font-bold text-ink sm:text-[22px]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-ink-3">{subtitle}</p>}
         {children}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -250,7 +250,7 @@ export function VegMark({ type }) {
 
 export function Tabs({ tabs, value, onChange, className }) {
   return (
-    <div className={cx('flex gap-1 overflow-x-auto border-b border-line', className)}>
+    <div className={cx('no-scrollbar flex gap-1 overflow-x-auto border-b border-line', className)}>
       {tabs.map(t => (
         <button key={t.value} type="button" onClick={() => onChange(t.value)}
           className={cx('relative -mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-sm font-medium transition-colors',
@@ -344,18 +344,18 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
   if (!open) return null;
   const w = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }[size];
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div role="dialog" aria-modal="true" className={cx('animate-in relative flex max-h-[90vh] w-full flex-col rounded-2xl border border-line bg-surface shadow-pop', w)}>
-        <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
+      <div role="dialog" aria-modal="true" className={cx('animate-in relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl border border-line bg-surface shadow-pop sm:max-h-[90vh] sm:rounded-2xl', w)}>
+        <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-4 sm:px-6">
           <div>
             <h2 className="text-base font-semibold text-ink">{title}</h2>
             {subtitle && <p className="mt-0.5 text-[13px] text-ink-3">{subtitle}</p>}
           </div>
           <IconButton icon={X} label="Close" size="sm" onClick={onClose} />
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer && <div className="flex items-center justify-end gap-2 border-t border-line px-6 py-3.5">{footer}</div>}
+        <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">{children}</div>
+        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -369,16 +369,16 @@ export function Drawer({ open, onClose, title, subtitle, children, footer, width
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end">
       <div className="absolute inset-0 bg-black/35 backdrop-blur-[1px]" onClick={onClose} />
-      <aside role="dialog" aria-modal="true" className={cx('animate-slide relative flex h-full w-full flex-col border-l border-line bg-surface shadow-pop', width)}>
-        <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
+      <aside role="dialog" aria-modal="true" className={cx('animate-slide relative flex h-full max-h-dvh w-full flex-col border-l border-line bg-surface shadow-pop', width)}>
+        <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-4 sm:px-6">
           <div className="min-w-0">
             <h2 className="truncate text-base font-semibold text-ink">{title}</h2>
             {subtitle && <p className="mt-0.5 text-[13px] text-ink-3">{subtitle}</p>}
           </div>
           <IconButton icon={X} label="Close" size="sm" onClick={onClose} />
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer && <div className="flex items-center justify-end gap-2 border-t border-line bg-surface-2 px-6 py-3.5">{footer}</div>}
+        <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">{children}</div>
+        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface-2 px-4 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6">{footer}</div>}
       </aside>
     </div>,
     document.body,
@@ -415,8 +415,8 @@ export function Stat({ label, value, sub, icon: Icon, delta, invert, tone = 'bra
         <p className="text-[13px] font-medium text-ink-3">{label}</p>
         {Icon && <span className={cx('flex size-8 items-center justify-center rounded-lg', BADGE[tone])}><Icon className="size-4" /></span>}
       </div>
-      <p className="font-display mt-2 text-[26px] font-bold leading-none text-ink tnum">{value}</p>
-      <div className="mt-2 flex items-center gap-2 text-xs">
+      <p className="font-display mt-2 text-[22px] font-bold leading-none text-ink tnum sm:text-[26px]">{value}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         {delta !== undefined && delta !== null && Number(delta) !== 0 && (
           <span className={cx('rounded-md px-1.5 py-0.5 font-semibold tnum', good ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger')}>{up ? '▲' : '▼'} {Math.abs(Number(delta))}%</span>
         )}
@@ -428,8 +428,8 @@ export function Stat({ label, value, sub, icon: Icon, delta, invert, tone = 'bra
 
 export function Table({ columns, rows, rowKey = r => r.id || r._id, onRowClick, empty, className, dense }) {
   return (
-    <div className={cx('overflow-x-auto', className)}>
-      <table className="w-full text-left text-sm">
+    <div className={cx('overflow-x-auto overscroll-x-contain', className)}>
+      <table className="w-full min-w-[600px] text-left text-sm md:min-w-0">
         <thead>
           <tr className="border-b border-line bg-surface-2">
             {columns.map(c => (

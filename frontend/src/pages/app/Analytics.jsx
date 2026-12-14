@@ -34,7 +34,7 @@ export default function Analytics() {
     <div>
       <PageHeader title="Business Insights" subtitle={`How ${outlet.name} is doing, and what to improve.`}
         actions={<Segmented value={days} onChange={setDays} options={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }]} />} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat label="Orders" value={d.orders} delta={delta(d.orders, d.previous.orders)} icon={TrendingUp} />
         <Stat label="Acceptance rate" value={`${d.acceptanceRate}%`} sub="Orders you accepted" icon={CheckCircle2} tone="success" />
         <Stat label={v.isQc ? 'Average packing time' : 'Average prep time'} value={`${d.avgPrepMinutes} min`} sub="Accepted to ready" icon={Timer} tone="info" />

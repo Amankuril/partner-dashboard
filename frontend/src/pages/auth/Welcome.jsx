@@ -29,15 +29,15 @@ export default function Welcome() {
           {OPTIONS.map(({ type, title, points, art, Icon }) => (
             <button key={type} type="button" onClick={() => nav(`/login/${type}`)}
               className="group flex items-stretch overflow-hidden rounded-2xl border border-line bg-surface text-left shadow-[var(--shadow-sm)] transition-all hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-card">
-              <div className="relative w-44 shrink-0 overflow-hidden bg-brand-soft">
+              <div className="relative w-28 shrink-0 overflow-hidden bg-brand-soft min-[420px]:w-36 sm:w-44">
                 <img src={art} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 <span className="absolute left-2.5 top-2.5 flex size-7 items-center justify-center rounded-full bg-brand text-on-brand shadow"><Icon className="size-3.5" /></span>
               </div>
-              <div className="flex flex-1 items-center justify-between gap-3 p-5">
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-3 p-4 sm:p-5">
                 <div>
                   <p className="font-display text-[17px] font-bold text-ink">{title}</p>
                   <ul className="mt-2 space-y-1">
-                    {points.map(p => <li key={p} className="flex items-center gap-1.5 text-[13px] text-ink-3"><Check className="size-3.5 text-brand" />{p}</li>)}
+                    {points.map(p => <li key={p} className="flex items-start gap-1.5 text-[13px] text-ink-3"><Check className="mt-0.5 size-3.5 shrink-0 text-brand" />{p}</li>)}
                   </ul>
                 </div>
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line text-ink-3 transition-colors group-hover:border-brand group-hover:bg-brand group-hover:text-on-brand"><ArrowRight className="size-4" /></span>

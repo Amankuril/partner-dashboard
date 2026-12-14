@@ -50,7 +50,7 @@ export default function Reports() {
         {data.outlets.length > 1 && <div className="ml-auto w-60"><Select value={outlet} onChange={setOutlet} options={[{ value: 'all', label: `All ${v.outlets}` }, ...data.outlets.map(o => ({ value: o.id, label: o.name }))]} /></div>}
         {loading && <span className="text-xs text-ink-3">Updating…</span>}
       </Card>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
         <Stat label="Orders" value={number(t.orders)} delta={data.change.orders} icon={ShoppingBag} />
         <Stat label="Sales" value={inr(t.sales)} delta={data.change.sales} icon={TrendingUp} tone="info" />
         <Stat label="Your earnings" value={inr(t.earnings)} delta={data.change.earnings} icon={CreditCard} tone="success" />

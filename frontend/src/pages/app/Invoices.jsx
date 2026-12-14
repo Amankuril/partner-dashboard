@@ -57,7 +57,7 @@ export default function Invoices() {
     <div>
       <PageHeader title="Invoices & Taxes" subtitle={`Monthly statements for ${partner.businessName}: commission, GST and TDS.`}
         actions={<Segmented value={months} onChange={setMonths} options={[{ value: '3', label: '3 months' }, { value: '6', label: '6 months' }, { value: '12', label: '12 months' }]} />} />
-      <div className="mb-5 grid gap-4 sm:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {[['Sales', sum('sales')], ['Commission', sum('commission')], ['GST on commission', sum('gstOnCommission')], ['TDS deducted', sum('tds')]].map(([k, x]) => (
           <Card key={k} className="p-4"><p className="text-xs text-ink-3">{k}</p><p className="mt-1 font-display text-xl font-bold text-ink tnum">{inr2(x)}</p><p className="text-[11px] text-ink-3">Last {months} months</p></Card>
         ))}
@@ -65,7 +65,7 @@ export default function Invoices() {
       <Card padded={false}>
         <Table rows={data.invoices} onRowClick={setOpen}
           columns={[
-            { key: 'm', label: 'Month', render: i => <div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-lg bg-surface-2"><FileText className="size-4 text-ink-2" /></span><div><p className="font-medium text-ink">{i.label}</p><p className="font-mono text-[11px] text-ink-3">{i.id}</p></div></div> },
+            { key: 'm', label: 'Month', className: 'whitespace-nowrap', render: i => <div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-lg bg-surface-2"><FileText className="size-4 text-ink-2" /></span><div><p className="font-medium text-ink">{i.label}</p><p className="font-mono text-[11px] text-ink-3">{i.id}</p></div></div> },
             { key: 'o', label: 'Orders', align: 'right', render: i => i.orders },
             { key: 's', label: 'Sales', align: 'right', render: i => inr2(i.sales) },
             { key: 'c', label: 'Commission', align: 'right', render: i => inr2(i.commission) },

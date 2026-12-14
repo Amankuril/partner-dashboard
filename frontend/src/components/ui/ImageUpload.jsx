@@ -31,7 +31,7 @@ export function ImageUpload({ label, required, value, onChange, error, uploader,
         onDragOver={e => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)}
         onDrop={e => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files?.[0]); }}
-        className={cx('group relative overflow-hidden rounded-xl border border-dashed transition-colors', aspect,
+        className={cx('group relative overflow-hidden rounded-xl border border-dashed transition-colors', aspect, aspect === 'aspect-square' && 'max-w-[168px] sm:max-w-none',
           error ? 'border-danger bg-danger-soft/40' : drag ? 'border-brand bg-brand-soft' : 'border-line-strong bg-surface-2 hover:border-brand/60')}
       >
         {value ? (
@@ -41,7 +41,7 @@ export function ImageUpload({ label, required, value, onChange, error, uploader,
             ) : (
               <img src={value} alt="" className="h-full w-full object-cover" />
             )}
-            <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1.5 bg-gradient-to-t from-black/60 to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100">
+            <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1.5 bg-gradient-to-t from-black/60 to-transparent p-2 reveal-on-hover opacity-0 transition-opacity group-hover:opacity-100">
               <button type="button" onClick={() => input.current?.click()} className="flex items-center gap-1 rounded-md bg-white/90 px-2 py-1 text-xs font-medium text-gray-900"><RefreshCw className="size-3" />Replace</button>
               {!required && <button type="button" onClick={() => onChange('')} className="flex items-center gap-1 rounded-md bg-white/90 px-2 py-1 text-xs font-medium text-red-700"><Trash2 className="size-3" />Remove</button>}
             </div>
@@ -83,7 +83,7 @@ export function MultiImageUpload({ label, values = [], onChange, max = 6, upload
           <div key={url + i} className="group relative aspect-square overflow-hidden rounded-lg border border-line">
             <img src={url} alt="" className="h-full w-full object-cover" />
             {i === 0 && <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 text-[10px] font-medium text-white">Cover</span>}
-            <button type="button" onClick={() => onChange(values.filter((_, j) => j !== i))} className="absolute right-1 top-1 rounded-md bg-white/90 p-1 text-red-700 opacity-0 transition-opacity group-hover:opacity-100" aria-label="Remove photo">
+            <button type="button" onClick={() => onChange(values.filter((_, j) => j !== i))} className="absolute right-1 top-1 rounded-md bg-white/90 p-1 text-red-700 reveal-on-hover opacity-0 transition-opacity group-hover:opacity-100" aria-label="Remove photo">
               <Trash2 className="size-3" />
             </button>
           </div>

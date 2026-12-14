@@ -142,7 +142,7 @@ function ItemDrawer({ open, item, categories, addons, brands, bulk, defaultCateg
             {f.variantsEnabled && (
               <div className="space-y-2 border-t border-line p-4">
                 {f.variants.map((x, i) => (
-                  <div key={i} className="grid grid-cols-[1fr_120px_110px_auto] items-end gap-2">
+                  <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 border-b border-line pb-3 last:border-0 last:pb-0 sm:grid-cols-[1fr_120px_110px_auto] sm:border-0 sm:pb-0 [&>*:nth-child(3)]:col-span-2 sm:[&>*:nth-child(3)]:col-span-1">
                     <Field label={i === 0 ? 'Name' : undefined} value={x.name} onChange={n => set('variants', f.variants.map((y, j) => (j === i ? { ...y, name: n } : y)))} placeholder={v.isQc ? '1 kg' : 'Full'} />
                     <Field label={i === 0 ? 'Price' : undefined} prefix="₹" value={x.basePrice} filter={KIND.decimal} onChange={n => set('variants', f.variants.map((y, j) => (j === i ? { ...y, basePrice: n } : y)))} />
                     {v.isQc ? <Field label={i === 0 ? 'Stock' : undefined} value={x.stockQty ?? ''} filter={KIND.int} onChange={n => set('variants', f.variants.map((y, j) => (j === i ? { ...y, stockQty: n } : y)))} /> : <div className="pb-2.5 text-xs text-ink-3">Pays {inr(sell(x.basePrice, f.discountPercent))}</div>}
@@ -180,7 +180,7 @@ function ItemDrawer({ open, item, categories, addons, brands, bulk, defaultCateg
                 <p className="mb-3 text-xs text-ink-3">A lower price per unit when a customer buys more. Up to {bulk.maxDiscountPercent}% below the normal price.</p>
                 <div className="space-y-2">
                   {f.bulkSlabs.map((s, i) => (
-                    <div key={i} className="grid grid-cols-[140px_160px_auto] items-end gap-2">
+                    <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 sm:grid-cols-[140px_160px_auto]">
                       <Field label={i === 0 ? 'From quantity' : undefined} value={s.minQty} filter={KIND.int} onChange={x => set('bulkSlabs', f.bulkSlabs.map((y, j) => (j === i ? { ...y, minQty: x } : y)))} placeholder="6" />
                       <Field label={i === 0 ? 'Price per unit' : undefined} prefix="₹" value={s.unitPrice} filter={KIND.decimal} onChange={x => set('bulkSlabs', f.bulkSlabs.map((y, j) => (j === i ? { ...y, unitPrice: x } : y)))} />
                       <IconButton icon={Trash2} label="Remove" onClick={() => set('bulkSlabs', f.bulkSlabs.filter((_, j) => j !== i))} />
@@ -339,7 +339,17 @@ export default function Menu() {
 
       {tab === 'addons' ? <AddonsTab /> : (
         <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
-          <Card padded={false} className="self-start lg:sticky lg:top-24">
+          {/* phones: categories as a swipeable row of chips */}
+          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:hidden">
+            {[{ id: 'all', name: `All ${v.items}`, itemCount: items.length }, ...usedCats, ...otherCats].map(c => (
+              <button key={c.id} type="button" onClick={() => setCat(c.id)}
+                className={cx('flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors',
+                  cat === c.id ? 'border-brand bg-brand text-on-brand' : 'border-line-input bg-surface text-ink-2', c.isActive === false && 'opacity-60')}>
+                {c.name}{c.itemCount > 0 && <span className={cx('text-xs tnum', cat === c.id ? 'opacity-80' : 'text-ink-3')}>{c.itemCount}</span>}
+              </button>
+            ))}
+          </div>
+          <Card padded={false} className="hidden self-start lg:sticky lg:top-24 lg:block">
             <p className="border-b border-line px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-ink-3">Categories</p>
             <ul className="max-h-[60vh] overflow-y-auto p-1.5">
               <li><button type="button" onClick={() => setCat('all')} className={cx('flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-medium', cat === 'all' ? 'bg-brand-soft text-brand-text' : 'text-ink-2 hover:bg-surface-3')}>All {v.items}<span className="text-xs tnum">{items.length}</span></button></li>
@@ -357,7 +367,7 @@ export default function Menu() {
 
           <div className="min-w-0">
             <div className="mb-4 flex flex-wrap items-center gap-3">
-              <div className="relative min-w-60 flex-1">
+              <div className="relative min-w-0 flex-1 basis-48">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
                 <input value={q} onChange={e => setQ(e.target.value)} placeholder={`Search ${v.items}`} className="h-9.5 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm outline-none focus:border-brand" />
               </div>

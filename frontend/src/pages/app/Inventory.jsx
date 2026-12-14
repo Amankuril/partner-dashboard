@@ -35,7 +35,7 @@ function Availability() {
   return (
     <div>
       <PageHeader title="Item Availability" subtitle="Ran out of something? Switch it off here. Customers cannot order it until you switch it back on." />
-      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:first-child]:col-span-2 sm:[&>*:first-child]:col-span-1">
         <Stat label="Dishes on the menu" value={items.length} icon={Boxes} />
         <Stat label="Available now" value={items.length - off} icon={ToggleLeft} tone="success" />
         <Stat label="Sold out" value={off} icon={PackageX} tone="danger" />
@@ -120,7 +120,7 @@ function Stock() {
     <div>
       <PageHeader title="Stock" subtitle="Keep counts right so customers only order what is on your shelf."
         actions={bulk ? <><Button variant="secondary" onClick={() => { setBulk(false); setEdits({}); }}>Cancel</Button><Button icon={Save} onClick={saveBulk}>Save {Object.values(edits).filter(x => x !== '').length} changes</Button></> : <><Link to="/bulk-upload"><Button variant="secondary">Upload a sheet</Button></Link><Button onClick={() => setBulk(true)}>Edit many</Button></>} />
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {[['all', 'All products', s.total, Boxes, 'brand'], ['low', 'Low stock', s.low || 0, AlertTriangle, 'warning'], ['out', 'Out of stock', s.out || 0, PackageX, 'danger'], ['in', 'Stock value', inr(s.value), Boxes, 'success']].map(([k, l, val, I, tone]) => (
           <button key={k} type="button" onClick={() => setParams(k === 'all' || k === 'in' ? {} : { status: k })} className="text-left">
             <Stat label={l} value={typeof val === 'number' ? number(val) : val} icon={I} tone={tone} className={cx(status === k && 'ring-2 ring-brand')} />

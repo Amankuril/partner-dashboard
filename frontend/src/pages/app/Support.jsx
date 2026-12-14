@@ -99,7 +99,7 @@ export default function Support() {
       <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
         <div className="space-y-5">
           <Card padded={false}>
-            <div className="flex items-center justify-between p-5 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-4 pb-3 sm:p-5 sm:pb-3">
               <CardHeader className="mb-0" title="Your tickets" icon={LifeBuoy} />
               <Segmented size="sm" value={status} onChange={setStatus} options={[{ value: 'all', label: 'All' }, { value: 'open', label: 'Open' }, { value: 'resolved', label: 'Resolved' }, { value: 'closed', label: 'Closed' }]} />
             </div>

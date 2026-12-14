@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import {
   BadgePercent, BarChart3, Bell, Boxes, Building2, ChartNoAxesCombined, ChevronDown, ChevronsLeft, ChevronsRight, CircleHelp, ClipboardList, Clock,
   FileSpreadsheet, FileText, Gift, HandCoins, LayoutDashboard, LifeBuoy, LogOut, MapPinned, MessageSquareWarning, Moon, Package, ReceiptText, Scale,
-  Settings, ShieldCheck, Star, Store, Sun, Undo2, UserRound, UtensilsCrossed, Wallet, Layers, Check, Pause, Play, Zap,
+  Settings, ShieldCheck, Star, Store, Sun, Undo2, UserRound, UtensilsCrossed, Wallet, Layers, Check, Pause, Play, Zap, Menu as MenuIcon, X,
 } from 'lucide-react';
 import { Avatar, Badge, IconButton, cx } from '../ui';
 import { Logo } from './AuthLayout';
@@ -14,6 +14,18 @@ import { useVocab } from '../../lib/vocab';
 import { api } from '../../api/client';
 import { timeAgo } from '../../lib/format';
 import OrderAlerts from './OrderAlerts';
+
+/** True while the window matches `query` (e.g. desktop width). */
+function useMedia(query) {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const f = e => setOn(e.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, [query]);
+  return on;
+}
 
 /** The sidebar: grouped like the partner app's Hub, with each group's items for this partner type. */
 function useNav(type, v) {
@@ -62,14 +74,25 @@ function useNav(type, v) {
   }, [type, v]);
 }
 
-function Sidebar({ collapsed, setCollapsed, counts }) {
+/**
+ * Desktop: fixed on the left, collapsible to icons. Below 1024px: a drawer that slides in over the page
+ * (opened from the menu button in the top bar), always full width, closed on navigation.
+ */
+function Sidebar({ collapsed: wantCollapsed, setCollapsed, counts, mobileOpen, onClose }) {
   const { partner } = useAuth();
   const v = useVocab();
   const nav = useNav(partner?.type, v);
+  const desktop = useMedia('(min-width: 1024px)');
+  const collapsed = desktop && wantCollapsed;
   return (
-    <aside className={cx('theme-charcoal fixed inset-y-0 left-0 z-30 flex flex-col border-r border-line bg-surface transition-[width] duration-200', collapsed ? 'w-[68px]' : 'w-[252px]')}>
-      <div className={cx('flex h-16 shrink-0 items-center border-b border-line', collapsed ? 'justify-center' : 'px-5')}>
+    <>
+      {mobileOpen && <div className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px] lg:hidden" onClick={onClose} />}
+    <aside className={cx('theme-charcoal fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-line bg-surface transition-[width,transform] duration-200 lg:z-30 lg:max-w-none lg:translate-x-0',
+      mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full',
+      collapsed ? 'lg:w-[68px]' : 'lg:w-[252px]')}>
+      <div className={cx('flex h-16 shrink-0 items-center border-b border-line', collapsed ? 'justify-center' : 'justify-between px-5')}>
         <Logo compact={collapsed} />
+        <button type="button" onClick={onClose} aria-label="Close menu" className="-mr-2 flex size-9 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-3 lg:hidden"><X className="size-5" /></button>
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-4">
         {nav.map(sec => (
@@ -82,7 +105,7 @@ function Sidebar({ collapsed, setCollapsed, counts }) {
                 return (
                   <li key={it.to}>
                     <NavLink to={it.to} title={collapsed ? it.label : undefined}
-                      className={({ isActive }) => cx('group relative flex h-9 items-center gap-2.5 rounded-lg text-[13.5px] font-medium transition-colors',
+                      className={({ isActive }) => cx('group relative flex h-10 items-center lg:h-9 gap-2.5 rounded-lg text-[13.5px] font-medium transition-colors',
                         collapsed ? 'justify-center' : 'px-2.5',
                         isActive ? 'bg-brand-soft text-brand-text' : 'text-ink-2 hover:bg-surface-3 hover:text-ink')}>
                       {({ isActive }) => (
@@ -103,10 +126,11 @@ function Sidebar({ collapsed, setCollapsed, counts }) {
           </div>
         ))}
       </nav>
-      <button type="button" onClick={() => setCollapsed(!collapsed)} className="flex h-11 shrink-0 items-center justify-center gap-2 border-t border-line text-xs font-medium text-ink-3 hover:text-ink">
+      <button type="button" onClick={() => setCollapsed(!wantCollapsed)} className="hidden h-11 shrink-0 items-center justify-center gap-2 border-t border-line text-xs font-medium text-ink-3 hover:text-ink lg:flex">
         {collapsed ? <ChevronsRight className="size-4" /> : <><ChevronsLeft className="size-4" />Collapse</>}
       </button>
     </aside>
+    </>
   );
 }
 
@@ -126,7 +150,7 @@ function Menu({ trigger, children, align = 'right', width = 'w-64' }) {
     <div ref={ref} className="relative">
       {trigger({ open, toggle: () => setOpen(o => !o) })}
       {open && (
-        <div className={cx('animate-in absolute top-full z-40 mt-2 overflow-hidden rounded-xl border border-line bg-surface shadow-pop', width, align === 'right' ? 'right-0' : 'left-0')} onClick={e => { if (e.target.closest('[data-close]')) setOpen(false); }}>
+        <div className={cx('animate-in absolute top-full z-40 mt-2 overflow-hidden rounded-xl border border-line bg-surface shadow-pop max-sm:fixed max-sm:inset-x-3 max-sm:top-[68px] max-sm:mt-0 max-sm:w-auto', width, align === 'right' ? 'right-0' : 'left-0')} onClick={e => { if (e.target.closest('[data-close]')) setOpen(false); }}>
           {children}
         </div>
       )}
@@ -142,13 +166,13 @@ function OutletSwitcher() {
   if (!outlet) return null;
   return (
     <Menu width="w-80" align="left" trigger={({ toggle, open }) => (
-      <button type="button" onClick={toggle} className={cx('flex h-10 items-center gap-2.5 rounded-xl border px-2.5 text-left transition-colors', open ? 'border-brand bg-surface' : 'border-line bg-surface hover:border-line-strong')}>
+      <button type="button" onClick={toggle} className={cx('flex h-10 min-w-0 items-center gap-2 rounded-xl border px-2 text-left transition-colors sm:gap-2.5 sm:px-2.5', open ? 'border-brand bg-surface' : 'border-line bg-surface hover:border-line-strong')}>
         <Avatar src={outlet.logo || partner.logo} name={outlet.name} size={26} rounded="rounded-md" />
-        <span className="min-w-0 max-w-52">
+        <span className="min-w-0 max-w-[92px] sm:max-w-52">
           <span className="block truncate text-[13px] font-semibold leading-tight text-ink">{outlet.name}</span>
-          <span className="block truncate text-[11px] leading-tight text-ink-3">{[outlet.area, outlet.city].filter(Boolean).join(', ') || `${v.Outlet} ${outlet.outletCode || ''}`}</span>
+          <span className="hidden truncate text-[11px] leading-tight text-ink-3 sm:block">{[outlet.area, outlet.city].filter(Boolean).join(', ') || `${v.Outlet} ${outlet.outletCode || ''}`}</span>
         </span>
-        {outlets.length > 1 && <ChevronDown className="size-4 text-ink-3" />}
+        {outlets.length > 1 && <ChevronDown className="size-4 shrink-0 text-ink-3" />}
       </button>
     )}>
       <p className="border-b border-line px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-3">Switch {v.outlet}</p>
@@ -192,16 +216,17 @@ function StatusControl() {
   const pause = m => run(() => api(`/outlets/${o._id}/pause`, { method: 'PATCH', body: { minutes: m } }), m ? `Paused for ${m} minutes` : 'Back online');
   const rush = on => run(() => api(`/outlets/${o._id}/rush`, { method: 'PATCH', body: { active: on, extraMinutes: 15 } }), on ? 'Rush mode on: +15 min on delivery times' : 'Rush mode off');
   const label = state === 'online' ? 'Online' : state === 'rush' ? 'Online · Rush' : state === 'paused' ? `Paused · until ${new Date(o.pausedUntil).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : 'Offline';
+  const short = state === 'online' || state === 'rush' ? 'Online' : state === 'paused' ? 'Paused' : 'Offline';
   const tone = state === 'online' || state === 'rush' ? 'bg-success' : state === 'paused' ? 'bg-warning' : 'bg-ink-3';
   return (
     <Menu width="w-72" trigger={({ toggle }) => (
-      <button type="button" onClick={toggle} disabled={busy} className="flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:border-line-strong">
+      <button type="button" onClick={toggle} disabled={busy} className="flex h-10 shrink-0 items-center gap-2 rounded-xl border border-line bg-surface px-2.5 text-[13px] font-semibold text-ink hover:border-line-strong sm:px-3">
         <span className="relative flex size-2.5">
           {o.state?.live && <span className={cx('absolute inline-flex size-full animate-ping rounded-full opacity-60', tone)} />}
           <span className={cx('relative inline-flex size-2.5 rounded-full', tone)} />
         </span>
-        {label}
-        <ChevronDown className="size-4 text-ink-3" />
+        <span className="hidden sm:inline">{label}</span><span className="sm:hidden">{short}</span>
+        <ChevronDown className="hidden size-4 text-ink-3 sm:block" />
       </button>
     )}>
       <div className="p-1.5">
@@ -258,14 +283,14 @@ function NotificationBell({ unread, reloadCounts }) {
   );
 }
 
-function ProfileMenu() {
+function ProfileMenu({ isDark, onTheme }) {
   const { partner, signOut } = useAuth();
   const nav = useNavigate();
   return (
     <Menu width="w-64" trigger={({ toggle }) => (
-      <button type="button" onClick={toggle} className="flex items-center gap-2 rounded-xl p-1 pr-2 hover:bg-surface-3">
+      <button type="button" onClick={toggle} className="flex shrink-0 items-center gap-2 rounded-xl p-1 hover:bg-surface-3 sm:pr-2">
         <Avatar src={partner.logo} name={partner.businessName} size={32} />
-        <ChevronDown className="size-4 text-ink-3" />
+        <ChevronDown className="hidden size-4 text-ink-3 sm:block" />
       </button>
     )}>
       <div className="border-b border-line px-4 py-3">
@@ -277,6 +302,7 @@ function ProfileMenu() {
         {[['/profile', 'Business profile', UserRound], ['/settings', 'Settings', Settings], ['/support', 'Help & support', CircleHelp]].map(([to, l, I]) => (
           <button key={to} type="button" data-close onClick={() => nav(to)} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-ink-2 hover:bg-surface-3 hover:text-ink"><I className="size-4" />{l}</button>
         ))}
+        <button type="button" data-close onClick={onTheme} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-ink-2 hover:bg-surface-3 hover:text-ink sm:hidden">{isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}{isDark ? 'Light mode' : 'Dark mode'}</button>
         <div className="my-1 h-px bg-line" />
         <button type="button" data-close onClick={() => { signOut(); nav('/', { replace: true }); toast.success('Signed out'); }} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-danger hover:bg-danger-soft"><LogOut className="size-4" />Sign out</button>
       </div>
@@ -289,7 +315,15 @@ export default function AppLayout() {
   const { isDark, toggle, setMode } = useTheme();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('pd.sidebar') === '1');
   const [counts, setCounts] = useState({ orders: 0, inbox: 0 });
+  const [menuOpen, setMenuOpen] = useState(false);
   const loc = useLocation();
+  useEffect(() => { setMenuOpen(false); }, [loc.pathname]);
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [menuOpen]);
 
   useEffect(() => { localStorage.setItem('pd.sidebar', collapsed ? '1' : '0'); }, [collapsed]);
   // the account's saved look follows the partner to any computer
@@ -313,21 +347,25 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-full">
-      <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} counts={counts} />
-      <div className={cx('transition-[padding] duration-200', collapsed ? 'pl-[68px]' : 'pl-[252px]')}>
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-line bg-surface/85 px-6 backdrop-blur">
-          <div className="flex min-w-0 items-center gap-3">
+      <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} counts={counts} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} />
+      <div className={cx('transition-[padding] duration-200', collapsed ? 'lg:pl-[68px]' : 'lg:pl-[252px]')}>
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-line bg-surface/85 px-3 backdrop-blur sm:gap-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu" className="relative flex size-10 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-surface-3 lg:hidden">
+              <MenuIcon className="size-5" />
+              {counts.orders > 0 && <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-danger ring-2 ring-surface" />}
+            </button>
             <OutletSwitcher />
             <StatusControl key={outletId} />
           </div>
-          <div className="flex items-center gap-1">
-            <IconButton icon={isDark ? Sun : Moon} label={isDark ? 'Light mode' : 'Dark mode'} onClick={themeToggle} />
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+            <span className="hidden sm:block"><IconButton icon={isDark ? Sun : Moon} label={isDark ? 'Light mode' : 'Dark mode'} onClick={themeToggle} /></span>
             <NotificationBell unread={counts.inbox} reloadCounts={loadCounts} />
-            <div className="mx-2 h-6 w-px bg-line" />
-            <ProfileMenu />
+            <div className="mx-2 hidden h-6 w-px bg-line sm:block" />
+            <ProfileMenu isDark={isDark} onTheme={themeToggle} />
           </div>
         </header>
-        <main className="mx-auto max-w-[1440px] px-6 py-7 lg:px-8">
+        <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
           <Outlet key={outletId} />
         </main>
       </div>

@@ -152,7 +152,7 @@ export default function Dashboard() {
 
       {!hideSetup && <SetupChecklist data={data} onDismiss={() => { sessionStorage.setItem('pd.hideSetup', '1'); setHideSetup(true); }} />}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat label="Sales today" value={inr(today.sales)} icon={IndianRupee} delta={change(today.sales, yest.sales)} sub={`Yesterday ${inr(yest.sales)}`} />
         <Stat label="Orders today" value={number(today.orders)} icon={ShoppingBag} tone="info" delta={change(today.orders, yest.orders)} sub={`${today.delivered} delivered · ${today.cancelled} cancelled`} />
         <Stat label="Earnings today" value={inr(today.earnings)} icon={TrendingUp} tone="success" sub={`This month ${inr(finance.summary.thisMonth.earnings)}`} />

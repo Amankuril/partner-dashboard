@@ -175,6 +175,20 @@ h1, h2, h3, .font-display {
   mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
 }
 
+/* grid and flex children may shrink below their content (long text truncates, wide tables scroll inside) */
+@layer base {
+  .grid > * { min-width: 0; }
+}
+
+/* controls that appear on hover stay visible on touch screens, which have no hover */
+@media (hover: none) {
+  .reveal-on-hover { opacity: 1 !important; }
+}
+
+/* swipeable rows (tabs, filters) without a visible bar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
 /* thin scrollbars that match the theme */
 * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 

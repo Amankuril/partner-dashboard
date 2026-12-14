@@ -14,7 +14,7 @@ function DocView({ label, url }) {
   return (
     <a href={url} target="_blank" rel="noreferrer" className="group relative block aspect-[4/3] overflow-hidden rounded-xl border border-line bg-surface-2">
       {pdf ? <span className="flex h-full flex-col items-center justify-center gap-2 text-ink-3"><FileText className="size-8" />PDF</span> : <img src={url} alt={label} className="h-full w-full object-cover" />}
-      <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-black/55 py-1.5 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100"><ExternalLink className="size-3" />Open</span>
+      <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-black/55 py-1.5 text-xs text-white reveal-on-hover opacity-0 transition-opacity group-hover:opacity-100"><ExternalLink className="size-3" />Open</span>
     </a>
   );
 }

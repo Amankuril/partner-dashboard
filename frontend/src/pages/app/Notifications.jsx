@@ -51,7 +51,7 @@ export default function Notifications() {
                     {n.message && <p className="mt-0.5 text-sm text-ink-2">{n.message}</p>}
                     <p className="mt-1 text-xs text-ink-3" title={dateTime(n.createdAt)}>{timeAgo(n.createdAt)}</p>
                   </button>
-                  <span className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                  <span className="flex gap-1 reveal-on-hover opacity-0 transition-opacity group-hover:opacity-100">
                     {!n.isRead && <IconButton size="sm" icon={CheckCheck} label="Mark read" onClick={() => call(`/notifications/${n._id}/read`, 'PATCH')} />}
                     <IconButton size="sm" icon={Trash2} label="Delete" onClick={() => call(`/notifications/${n._id}`, 'DELETE')} />
                   </span>

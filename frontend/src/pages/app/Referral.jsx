@@ -39,7 +39,7 @@ export default function Referral() {
           </div>
         </div>
       </Card>
-      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+      <div className="mb-5 grid grid-cols-1 gap-3 min-[420px]:grid-cols-3 sm:gap-4">
         <Stat label="Partners invited" value={data.stats.invited} icon={Users} />
         <Stat label="Active partners" value={data.stats.approved} icon={Users} tone="success" />
         <Stat label="Rewards earned" value={inr(data.stats.earned)} icon={Gift} tone="warning" />

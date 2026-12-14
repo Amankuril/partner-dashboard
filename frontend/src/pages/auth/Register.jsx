@@ -238,23 +238,23 @@ export default function Register() {
 
       <div ref={top} className="relative">
         <div className="bg-grid bg-grid-fade pointer-events-none absolute inset-x-0 top-0 h-80" />
-        <div className="relative mx-auto grid max-w-6xl gap-8 px-6 py-10 lg:grid-cols-[300px_1fr] lg:gap-12 xl:gap-16">
+        <div className="relative mx-auto grid max-w-6xl gap-5 px-4 py-5 sm:gap-8 sm:px-6 sm:py-10 lg:grid-cols-[300px_1fr] lg:gap-12 xl:gap-16">
           {/* stepper: a charcoal panel, so it reads as navigation and stays clear of the form */}
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <div className="theme-charcoal relative overflow-hidden rounded-2xl p-6 shadow-[var(--shadow-lg)] ring-1 ring-white/[0.06]">
+            <div className="theme-charcoal relative overflow-hidden rounded-2xl p-5 shadow-[var(--shadow-lg)] ring-1 ring-white/[0.06] lg:p-6">
               <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_55%)]" />
               <div className="pointer-events-none absolute -right-16 -top-16 size-44 rounded-full bg-brand/20 blur-3xl" />
               <div className="relative">
                 <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-text">{grocery ? 'Grocery' : 'Restaurant'} partner sign-up</p>
-                <h1 className="mt-3 text-[22px] font-bold leading-tight text-ink">Set up your account</h1>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">About 5 minutes. Your account goes live the moment you finish.</p>
+                <h1 className="mt-3 text-xl font-bold leading-tight text-ink lg:text-[22px]">Set up your account</h1>
+                <p className="mt-1.5 hidden text-[13px] leading-relaxed text-ink-2 lg:block">About 5 minutes. Your account goes live the moment you finish.</p>
 
-                <div className="mt-5">
-                  <div className="mb-1.5 flex justify-between text-[11px] font-medium text-ink-3"><span>Step {step + 1} of {steps.length}</span><span className="tnum">{Math.round((step / steps.length) * 100)}% done</span></div>
+                <div className="mt-4 lg:mt-5">
+                  <div className="mb-1.5 flex justify-between gap-3 text-[11px] font-medium text-ink-3"><span className="truncate">Step {step + 1} of {steps.length}<span className="text-ink-2 lg:hidden"> · {steps[step].title}</span></span><span className="tnum">{Math.round((step / steps.length) * 100)}% done</span></div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${Math.max(4, (step / steps.length) * 100)}%` }} /></div>
                 </div>
 
-                <ol className="mt-6">
+                <ol className="mt-6 hidden lg:block">
                   {steps.map((s, i) => {
                     const done = i < step;
                     const on = i === step;
@@ -440,11 +440,11 @@ export default function Register() {
               </>
             )}
 
-            <div className="sticky bottom-0 -mx-1 flex items-center justify-between gap-3 border-t border-line bg-bg/90 px-1 py-4 backdrop-blur">
+            <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-2 border-t border-line bg-bg/90 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-1 sm:gap-3 sm:px-1 sm:py-4">
               <Button variant="secondary" icon={ArrowLeft} onClick={() => (step ? go(step - 1) : nav(`/login/${type}`))}>{step ? 'Back' : 'Change number'}</Button>
               <div className="flex items-center gap-3">
                 <span className="hidden text-xs text-ink-3 sm:inline">Step {step + 1} of {steps.length}</span>
-                {last ? <Button size="lg" loading={busy} icon={Check} onClick={submit}>Create account &amp; open dashboard</Button> : <Button size="lg" iconRight={ArrowRight} onClick={next}>Continue</Button>}
+                {last ? <Button size="lg" loading={busy} icon={Check} onClick={submit}><span className="sm:hidden">Create account</span><span className="hidden sm:inline">Create account &amp; open dashboard</span></Button> : <Button size="lg" iconRight={ArrowRight} onClick={next}>Continue</Button>}
               </div>
             </div>
           </div>

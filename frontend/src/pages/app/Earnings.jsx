@@ -72,7 +72,7 @@ export default function Earnings() {
             <p className="mt-2 text-center text-xs opacity-80">{canWithdraw ? `Payout cycle: ${data.payoutCycle}` : `You can withdraw from ${inr(wallet.minimumWithdrawal)}.`}</p>
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <Stat label="Today" value={inr(summary.today.earnings)} sub={`${summary.today.delivered} delivered orders`} />
           <Stat label="Yesterday" value={inr(summary.yesterday.earnings)} sub={`${summary.yesterday.delivered} delivered orders`} tone="info" />
           <Stat label="Last 7 days" value={inr(summary.last7Days.earnings)} sub={`Sales ${inr(summary.last7Days.sales)}`} tone="warning" />

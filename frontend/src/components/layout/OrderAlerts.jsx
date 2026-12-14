@@ -53,7 +53,7 @@ export default function OrderAlerts() {
   if (!alert) return null;
   const o = alert.order;
   return (
-    <div className="animate-slide fixed bottom-6 right-6 z-50 w-96 overflow-hidden rounded-2xl border border-brand/40 bg-surface shadow-pop">
+    <div className="animate-slide fixed inset-x-3 bottom-3 z-50 overflow-hidden sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-96 rounded-2xl border border-brand/40 bg-surface shadow-pop">
       <div className="flex items-center gap-3 bg-brand px-5 py-3.5 text-on-brand">
         <BellRing className="animate-ring size-5" />
         <p className="flex-1 font-semibold">{alert.count > 1 ? `${alert.count} new orders` : 'New order'}</p>
