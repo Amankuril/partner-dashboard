@@ -55,7 +55,7 @@ Orders come from the customer side of the platform, so a new account starts with
 | `PORT` | API port, default `5000` |
 | `CORS_ORIGINS` | Comma-separated web origins allowed to call the API |
 | `OTP_FIXED_CODE` | The demo OTP, default `123456` |
-| `PUBLIC_BASE_URL` | Base URL used for uploaded file links (blank = same host) |
+| `PUBLIC_BASE_URL` | Leave blank when the web app forwards `/uploads` (Vite, Vercel): links are then relative. Set it only if the API has its own public domain |
 
 Uploaded photos and documents are stored on disk in `backend/uploads/`.
 

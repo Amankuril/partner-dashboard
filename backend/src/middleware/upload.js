@@ -35,4 +35,10 @@ export const uploadSheet = multer({
 });
 
 /** The public link of a stored file. */
-export const fileUrl = (req, filename) => `${env.publicBaseUrl || `${req.protocol}://${req.get('host')}`}/uploads/${filename}`;
+/**
+ * The link saved for an uploaded file. With PUBLIC_BASE_URL it is absolute (API on its own domain);
+ * without it, it is relative (/uploads/…), so it loads from whatever site the page is on: the Vite proxy
+ * in development, or the Vercel rewrite in production. Building it from the request's Host would give the
+ * VPS address, which an https page cannot load.
+ */
+export const fileUrl = (_req, filename) => `${env.publicBaseUrl}/uploads/${filename}`;
