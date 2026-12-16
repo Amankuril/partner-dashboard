@@ -96,7 +96,7 @@ export default function Zones() {
       </div>
       {edit && <ZoneDrawer zone={edit} outlets={data.outlets} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
       <ConfirmDialog open={!!del} onClose={() => setDel(null)} title="Delete this zone?" message={`${del?.name} will be removed.`} confirmLabel="Delete zone"
-        onConfirm={async () => { try { await api(`/zones/${del.id}`, { method: 'DELETE' }); toast.success('Zone deleted'); load(); } catch (e) { toast.error(e.message); throw e; } }} />
+        onConfirm={async () => { await api(`/zones/${del.id}`, { method: 'DELETE' }); toast.success('Zone deleted'); load(); }} />
     </div>
   );
 }

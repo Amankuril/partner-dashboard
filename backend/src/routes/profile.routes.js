@@ -8,6 +8,7 @@ import { fileUrl, uploadImage } from '../middleware/upload.js';
 import { partnerView } from '../services/serialize.js';
 import { commissionOf, docsFor } from '../services/settings.js';
 import { notify } from '../services/notify.js';
+import { sellsFood } from '../data/defaults.js';
 
 const r = Router();
 
@@ -91,21 +92,33 @@ const docValues = p => ({
   storeFrontImage: p.storeFrontImage || '', storeInsideImage: p.storeInsideImage || '', storeSignboardImage: p.storeSignboardImage || '',
 });
 
+const daysLeft = d => (d ? Math.ceil((d.getTime() - Date.now()) / 86400000) : null);
+
 /** PAN, GST and FSSAI on file. In Aodo a change waits for the admin; here it applies at once. */
 r.get('/documents', ah(async (req, res) => {
   const p = req.partner;
-  const fssaiDays = p.fssaiExpiry ? Math.ceil((p.fssaiExpiry.getTime() - Date.now()) / 86400000) : null;
-  res.json({ fields: await docsFor(p.type), values: docValues(p), updatedAt: p.documentsUpdatedAt, review: { status: 'approved' }, fssaiExpiresInDays: fssaiDays });
+  res.json({ fields: await docsFor(p.type), values: docValues(p), updatedAt: p.documentsUpdatedAt, review: { status: 'approved' }, fssaiExpiresInDays: daysLeft(p.fssaiExpiry) });
 }));
 
 r.put('/documents', ah(async (req, res) => {
   const p = req.partner;
-  const b = { ...docValues(p), ...req.body };
+  const old = docValues(p);
+  const b = { ...old, ...req.body };
   const e = {};
+  // a document the platform requires can be replaced but not removed
+  const fields = await docsFor(p.type);
+  const food = p.type === 'restaurant' || sellsFood(p.storeType);
+  const required = key => fields.some(d => d.key === key && d.required && (food || !d.foodOnly));
+  for (const [key, label, number, image] of [['pan', 'PAN', 'panNumber', 'panImage'], ['fssai', 'FSSAI', 'fssaiNumber', 'fssaiImage']]) {
+    if (!required(key)) continue;
+    if (old[number] && !str(b[number])) e[number] = `Your ${label} number is required.`;
+    if (old[image] && !b[image]) e[image] = `Keep a photo of your ${label} on file.`;
+  }
   if (b.panNumber && !RX.pan.test(upper(b.panNumber))) e.panNumber = 'PAN looks wrong (like ABCDE1234F).';
   if (bool(b.gstRegistered) && !RX.gst.test(upper(b.gstNumber))) e.gstNumber = 'GST number looks wrong.';
   if (b.fssaiNumber && !RX.fssai.test(str(b.fssaiNumber))) e.fssaiNumber = 'FSSAI number is 14 digits.';
-  if (b.fssaiNumber && b.fssaiExpiry && !futureDate(b.fssaiExpiry)) e.fssaiExpiry = 'Select the licence expiry date (a future date).';
+  // an expiry date already on file may have passed: only a newly entered one must be in the future
+  if (b.fssaiExpiry && b.fssaiExpiry !== old.fssaiExpiry && !futureDate(b.fssaiExpiry)) e.fssaiExpiry = 'Select the licence expiry date (a future date).';
   assertValid(e);
   Object.assign(p, {
     panNumber: upper(b.panNumber), nameOnPan: str(b.nameOnPan), panImage: b.panImage,
@@ -116,7 +129,7 @@ r.put('/documents', ah(async (req, res) => {
   });
   await p.save();
   await notify(p._id, 'Documents updated', 'Your new documents are on file.', 'account', '/documents');
-  res.json({ fields: await docsFor(p.type), values: docValues(p), updatedAt: p.documentsUpdatedAt, review: { status: 'approved' } });
+  res.json({ fields, values: docValues(p), updatedAt: p.documentsUpdatedAt, review: { status: 'approved' }, fssaiExpiresInDays: daysLeft(p.fssaiExpiry) });
 }));
 
 /** Closes the account for good. Refused while orders are open or money is still owed either way. */

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
+import { useLatest } from './useLatest';
 
 /**
  * Reads `path` on mount (and when it changes). Returns { data, error, loading, reload, setData }.
@@ -10,21 +11,23 @@ export function useApi(path, { poll = 0, skip = false } = {}) {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(!skip);
   const alive = useRef(true);
+  const latest = useLatest();
 
   const reload = useCallback(async (quiet = false) => {
     if (!path) return null;
+    const current = latest();
     if (!quiet) setLoading(true);
     try {
       const d = await api(path);
-      if (alive.current) { setData(d); setError(null); }
+      if (alive.current && current()) { setData(d); setError(null); }
       return d;
     } catch (e) {
-      if (alive.current) setError(e);
+      if (alive.current && current()) setError(e);
       return null;
     } finally {
-      if (alive.current) setLoading(false);
+      if (alive.current && current()) setLoading(false);
     }
-  }, [path]);
+  }, [path, latest]);
 
   useEffect(() => {
     alive.current = true;

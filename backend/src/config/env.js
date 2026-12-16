@@ -17,3 +17,5 @@ export const env = {
   otpCode: String(process.env.OTP_FIXED_CODE || '123456'),
   publicBaseUrl: (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, ''),
 };
+
+if (env.isProd && env.jwtSecret.startsWith('change-me')) console.warn('[env] JWT_SECRET is still the example value: anyone can forge a session. Set a long random string.');

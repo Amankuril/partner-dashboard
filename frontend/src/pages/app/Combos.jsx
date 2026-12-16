@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { CalendarRange, Edit3, Layers, Minus, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useVocab } from '../../lib/vocab';
-import { date, inr } from '../../lib/format';
+import { date, inr, ymd } from '../../lib/format';
 import { KIND } from '../../lib/validate';
 import { Badge, Button, Card, ConfirmDialog, Drawer, Empty, ErrorState, Field, IconButton, Label, PageHeader, PageLoader, Select, Switch, VegMark } from '../../components/ui';
 import { ImageUpload } from '../../components/ui/ImageUpload';
@@ -13,7 +13,7 @@ const STATE = { live: ['Live', 'success'], off: ['Off', 'neutral'], scheduled: [
 
 function ComboDrawer({ combo, items, onClose, onSaved }) {
   const [f, setF] = useState(() => (combo && combo !== 'new'
-    ? { name: combo.name, description: combo.description, image: combo.image, price: String(combo.price), components: combo.components.map(c => ({ itemId: String(c.itemId), variantId: c.variantId ? String(c.variantId) : '', quantity: c.quantity })), startDate: combo.startDate?.slice(0, 10) || '', endDate: combo.endDate?.slice(0, 10) || '', stockTotal: combo.stockTotal ?? '', isActive: combo.isActive }
+    ? { name: combo.name, description: combo.description, image: combo.image, price: String(combo.price), components: combo.components.map(c => ({ itemId: String(c.itemId), variantId: c.variantId ? String(c.variantId) : '', quantity: c.quantity })), startDate: ymd(combo.startDate || null), endDate: ymd(combo.endDate || null), stockTotal: combo.stockTotal ?? '', isActive: combo.isActive }
     : { name: '', description: '', image: '', price: '', components: [{ itemId: '', variantId: '', quantity: 1 }, { itemId: '', variantId: '', quantity: 1 }], startDate: '', endDate: '', stockTotal: '', isActive: true }));
   const [busy, setBusy] = useState(false);
   const set = (k, x) => setF(p => ({ ...p, [k]: x }));
@@ -66,7 +66,7 @@ function ComboDrawer({ combo, items, onClose, onSaved }) {
           <Field label="Combo price" required prefix="₹" value={f.price} filter={KIND.decimal} onChange={x => set('price', x)} help={strike && Number(f.price) ? `${Math.round((1 - Number(f.price) / strike) * 100)}% saving for the customer` : ''} error={Number(f.price) >= strike && strike ? 'Must be below the separate price' : ''} />
           <Field label="Quantity available" hint="Optional" value={f.stockTotal} filter={KIND.int} onChange={x => set('stockTotal', x)} help="Empty = unlimited" />
           <Field label="Starts" type="date" value={f.startDate} onChange={x => set('startDate', x)} />
-          <Field label="Ends" type="date" value={f.endDate} onChange={x => set('endDate', x)} />
+          <Field label="Ends" type="date" min={f.startDate || undefined} value={f.endDate} onChange={x => set('endDate', x)} />
           <div className="flex items-end justify-between rounded-lg border border-line px-3 py-2"><span className="text-sm text-ink-2">Active</span><Switch checked={f.isActive} onChange={x => set('isActive', x)} /></div>
         </div>
       </div>
@@ -119,7 +119,7 @@ export default function Combos() {
                 })}
               </ul>
               <div className="flex items-center justify-between border-t border-line px-5 py-2.5">
-                <span className="flex items-center gap-2 text-[13px] text-ink-2"><Switch size="sm" checked={c.isActive} onChange={async x => { await api(`/catalog/combos/${c.id}/status`, { method: 'PATCH', body: { isActive: x } }); load(); }} />{c.stock != null ? `${c.stock} left` : 'Unlimited'}</span>
+                <span className="flex items-center gap-2 text-[13px] text-ink-2"><Switch size="sm" checked={c.isActive} label="Active" onChange={async x => { try { await api(`/catalog/combos/${c.id}/status`, { method: 'PATCH', body: { isActive: x } }); load(); } catch (e) { toast.error(e.message); } }} />{c.stock != null ? `${c.stock} left` : 'Unlimited'}</span>
                 <span className="flex gap-1"><IconButton size="sm" icon={Edit3} label="Edit" onClick={() => setEdit(c)} /><IconButton size="sm" icon={Trash2} label="Delete" onClick={() => setDel(c)} /></span>
               </div>
             </Card>

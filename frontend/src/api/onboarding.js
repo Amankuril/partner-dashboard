@@ -19,6 +19,14 @@ export const onboardingUploader = token => async file => {
   return (await api('/auth/upload', { method: 'POST', form: fd, auth: false, headers: { 'x-onboarding-token': token } })).url;
 };
 
+/** The code from an invite link (/?ref=CODE), kept until the sign-up form asks for it. */
+const REF = 'pd.ref';
+export const invite = {
+  save(code) { const c = String(code || '').toUpperCase(); if (/^[A-Z0-9]{3,8}$/.test(c)) sessionStorage.setItem(REF, c); },
+  get() { return sessionStorage.getItem(REF) || ''; },
+  clear() { sessionStorage.removeItem(REF); },
+};
+
 /** The half-filled form, kept in this browser so a refresh or a return visit carries on where the partner stopped. */
 const draftKey = (type, phone) => `pd.draft.${type}.${phone}`;
 export const drafts = {

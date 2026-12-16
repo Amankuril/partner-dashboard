@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { MessageCircleReply, Star } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useLatest } from '../../hooks/useLatest';
 import { useVocab } from '../../lib/vocab';
 import { date } from '../../lib/format';
 import { Avatar, Badge, Button, Card, Empty, ErrorState, Field, PageHeader, PageLoader, Progress, Segmented, cx } from '../../components/ui';
@@ -24,12 +25,14 @@ export default function Reviews() {
   const [replying, setReplying] = useState(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const latest = useLatest();
   const load = async () => {
+    const current = latest();
     try {
       const qs = new URLSearchParams({ ...(scope === 'all' ? { outlet: 'all' } : {}), ...(filter === 'unreplied' ? { replied: 'no' } : /^\d$/.test(filter) ? { stars: filter } : {}) });
-      setData(await api(`/reviews?${qs}`));
-      setError(null);
-    } catch (e) { setError(e); }
+      const d = await api(`/reviews?${qs}`);
+      if (current()) { setData(d); setError(null); }
+    } catch (e) { if (current()) setError(e); }
   };
   useEffect(() => { load(); }, [scope, filter]); // eslint-disable-line react-hooks/exhaustive-deps
   if (error) return <ErrorState error={error} onRetry={load} />;

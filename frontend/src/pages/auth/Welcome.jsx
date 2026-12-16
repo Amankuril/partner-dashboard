@@ -1,5 +1,7 @@
-import { useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check, ShoppingBasket, UtensilsCrossed } from 'lucide-react';
+import { invite } from '../../api/onboarding';
 import AuthLayout from '../../components/layout/AuthLayout';
 import hero from '../../assets/partner/hero.webp';
 import restaurantArt from '../../assets/partner/restaurant.webp';
@@ -13,6 +15,9 @@ const OPTIONS = [
 /** First screen: what kind of partner are you? The answer picks the sign-up (or sign-in) flow. */
 export default function Welcome() {
   const nav = useNavigate();
+  const loc = useLocation();
+  const [params] = useSearchParams();
+  useEffect(() => { invite.save(params.get('ref')); }, [params]);
   return (
     <AuthLayout
       maxW="max-w-[540px]"
@@ -27,7 +32,7 @@ export default function Welcome() {
         <p className="mt-2 text-[15px] text-ink-3">Already registered? Pick the same type and sign in with your number.</p>
         <div className="mt-8 grid gap-4">
           {OPTIONS.map(({ type, title, points, art, Icon }) => (
-            <button key={type} type="button" onClick={() => nav(`/login/${type}`)}
+            <button key={type} type="button" onClick={() => nav(`/login/${type}`, { state: loc.state })}
               className="group flex items-stretch overflow-hidden rounded-2xl border border-line bg-surface text-left shadow-[var(--shadow-sm)] transition-all hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-card">
               <div className="relative w-28 shrink-0 overflow-hidden bg-brand-soft min-[420px]:w-36 sm:w-44">
                 <img src={art} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />

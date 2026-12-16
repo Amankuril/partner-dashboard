@@ -14,6 +14,13 @@ import { ImageUpload, MultiImageUpload } from '../../components/ui/ImageUpload';
 const round = v => Math.round(Number(v) * 100) / 100;
 const sell = (base, pct) => round((Number(base) || 0) * (1 - (Number(pct) || 0) / 100));
 
+/** The stock shown in the list: the sum of the variants when the product is sold in sizes. */
+const stockOf = it => {
+  if (!it.variantsEnabled) return it.stockQty;
+  const tracked = it.variants.filter(x => x.stockQty != null);
+  return tracked.length ? tracked.reduce((s, x) => s + x.stockQty, 0) : null;
+};
+
 // ---------- category form ----------
 
 function CategoryModal({ open, category, onClose, onSaved }) {
@@ -161,9 +168,9 @@ function ItemDrawer({ open, item, categories, addons, brands, bulk, defaultCateg
               <h3 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-ink-3">Stock & identity</h3>
               <div className="grid gap-4 sm:grid-cols-3">
                 <Select label="Brand" value={brands.some(b => b.name === f.brand) ? f.brand : f.brand ? '__other' : ''} onChange={x => set('brand', x === '__other' ? ' ' : x)} placeholder="No brand" options={[...brands.map(b => ({ value: b.name, label: b.name })), { value: '__other', label: 'Other…' }]} />
-                {f.brand && !brands.some(b => b.name === f.brand) && <Field label="Brand name" value={f.brand.trim()} onChange={x => set('brand', x || ' ')} />}
+                {f.brand && !brands.some(b => b.name === f.brand) && <Field label="Brand name" value={f.brand === ' ' ? '' : f.brand} onChange={x => set('brand', x || ' ')} />}
                 <Field label="SKU" value={f.sku} onChange={x => set('sku', x)} placeholder="Your code" />
-                <Field label="Barcode" value={f.barcode} filter={KIND.int} onChange={x => set('barcode', x)} placeholder="EAN / UPC" />
+                <Field label="Barcode" value={f.barcode} filter={KIND.barcode} onChange={x => set('barcode', x)} placeholder="EAN / UPC" />
                 {!f.variantsEnabled && <Field label="In stock" value={f.stockQty} filter={KIND.int} onChange={x => set('stockQty', x)} help="Leave empty to not track" />}
                 <Field label="Low stock alert at" value={f.lowStockThreshold} filter={KIND.int} onChange={x => set('lowStockThreshold', x)} />
                 <Field label="Min per order" value={f.minOrderQuantity} filter={KIND.int} onChange={x => set('minOrderQuantity', x)} />
@@ -258,7 +265,7 @@ function AddonsTab() {
           { key: 'name', label: 'Add-on', render: a => <span className="flex items-center gap-2 font-medium text-ink"><VegMark type={a.foodType} />{a.name}</span> },
           { key: 'price', label: 'Price', render: a => inr(a.price) },
           { key: 'usedBy', label: 'Used on', render: a => `${a.usedBy} dish${a.usedBy === 1 ? '' : 'es'}` },
-          { key: 'avail', label: 'Available', render: a => <Switch size="sm" checked={a.isAvailable} onChange={async x => { await api(`/catalog/addons/${a.id}`, { method: 'PATCH', body: { isAvailable: x } }); load(); }} /> },
+          { key: 'avail', label: 'Available', render: a => <Switch size="sm" checked={a.isAvailable} label="Available" onChange={async x => { try { await api(`/catalog/addons/${a.id}`, { method: 'PATCH', body: { isAvailable: x } }); load(); } catch (e) { toast.error(e.message); } }} /> },
           { key: 'act', label: '', align: 'right', render: a => <span className="inline-flex gap-1"><IconButton size="sm" icon={Edit3} label="Edit" onClick={() => setEdit(a)} /><IconButton size="sm" icon={Trash2} label="Delete" onClick={() => setDel(a)} /></span> },
         ]} />
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit === 'new' ? 'New add-on' : 'Edit add-on'} size="sm"
@@ -407,7 +414,7 @@ export default function Menu() {
                       <div className="mt-auto flex items-center justify-between pt-4">
                         <span className="flex items-baseline gap-1.5"><span className="font-display text-lg font-bold text-ink tnum">{inr(it.price)}</span>{it.discountPercent > 0 && <span className="text-xs text-ink-3 line-through tnum">{inr(it.basePrice)}</span>}</span>
                         <span className="flex items-center gap-1">
-                          {v.isQc && it.stockQty != null && <Badge tone={it.stockQty <= 0 ? 'danger' : it.lowStockThreshold != null && it.stockQty <= it.lowStockThreshold ? 'warning' : 'neutral'}>{it.stockQty} in stock</Badge>}
+                          {v.isQc && !it.variantsEnabled && it.stockQty != null && <Badge tone={it.stockQty <= 0 ? 'danger' : it.lowStockThreshold != null && it.stockQty <= it.lowStockThreshold ? 'warning' : 'neutral'}>{it.stockQty} in stock</Badge>}
                           <Switch size="sm" checked={it.isAvailable} onChange={x => toggleAvail(it, x)} label="Available" />
                         </span>
                       </div>
@@ -430,7 +437,7 @@ export default function Menu() {
                     </span>
                   ) },
                   { key: 'cat', label: 'Category', render: it => catName(it.categoryId) },
-                  v.isQc && { key: 'stock', label: 'Stock', render: it => (it.stockQty == null ? '—' : it.stockQty) },
+                  v.isQc && { key: 'stock', label: 'Stock', render: it => stockOf(it) ?? '—' },
                   { key: 'price', label: 'Price', align: 'right', render: it => <span><span className="font-semibold text-ink">{inr(it.price)}</span>{it.discountPercent > 0 && <span className="ml-1.5 text-xs text-ink-3 line-through">{inr(it.basePrice)}</span>}</span> },
                   { key: 'avail', label: 'Available', render: it => <span onClick={e => e.stopPropagation()}><Switch size="sm" checked={it.isAvailable} onChange={x => toggleAvail(it, x)} /></span> },
                   { key: 'act', label: '', align: 'right', render: it => <span onClick={e => e.stopPropagation()} className="inline-flex"><IconButton size="sm" icon={Copy} label="Duplicate" onClick={() => duplicate(it)} /><IconButton size="sm" icon={Trash2} label="Delete" onClick={() => setDel({ kind: 'item', ...it })} /></span> },
@@ -447,12 +454,10 @@ export default function Menu() {
       <ConfirmDialog open={!!del} onClose={() => setDel(null)} title={del?.kind === 'category' ? 'Delete this category?' : `Delete this ${v.item}?`}
         message={del?.kind === 'category' ? `${del?.name} will be removed.` : `${del?.name} will be removed from your ${v.menu}. This cannot be undone.`} confirmLabel="Delete"
         onConfirm={async () => {
-          try {
-            await api(del.kind === 'category' ? `/catalog/categories/${del.id}` : `/catalog/items/${del.id}`, { method: 'DELETE' });
-            toast.success('Deleted');
-            if (del.kind === 'category') setCat('all');
-            load();
-          } catch (e) { toast.error(e.message); throw e; }
+          await api(del.kind === 'category' ? `/catalog/categories/${del.id}` : `/catalog/items/${del.id}`, { method: 'DELETE' });
+          toast.success('Deleted');
+          if (del.kind === 'category') setCat('all');
+          load();
         }} />
     </div>
   );

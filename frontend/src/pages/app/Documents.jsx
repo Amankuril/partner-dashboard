@@ -73,7 +73,7 @@ export default function Documents() {
           {edit ? (
             <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
               <div className="grid content-start gap-4"><Field label="PAN number" value={f.panNumber} filter={KIND.pan} onChange={x => set('panNumber', x)} error={errors.panNumber} /><Field label="Name on PAN" value={f.nameOnPan} onChange={x => set('nameOnPan', x)} /></div>
-              <ImageUpload pdf label="PAN photo" value={f.panImage} onChange={x => set('panImage', x)} />
+              <ImageUpload pdf label="PAN photo" value={f.panImage} onChange={x => set('panImage', x)} error={errors.panImage} />
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-[1fr_220px]"><dl className="space-y-3 text-sm"><div><dt className="text-xs text-ink-3">PAN number</dt><dd className="font-mono font-semibold text-ink">{val.panNumber || '—'}</dd></div><div><dt className="text-xs text-ink-3">Name on PAN</dt><dd className="font-medium text-ink">{val.nameOnPan || '—'}</dd></div></dl><DocView label="PAN" url={val.panImage} /></div>
@@ -92,7 +92,7 @@ export default function Documents() {
           {edit ? (
             <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
               <div className="grid content-start gap-4"><Field label="FSSAI number (14 digits)" value={f.fssaiNumber} filter={KIND.fssai} onChange={x => set('fssaiNumber', x)} error={errors.fssaiNumber} /><Field label="Expiry date" type="date" value={f.fssaiExpiry} onChange={x => set('fssaiExpiry', x)} error={errors.fssaiExpiry} /></div>
-              <ImageUpload pdf label="FSSAI licence" value={f.fssaiImage} onChange={x => set('fssaiImage', x)} />
+              <ImageUpload pdf label="FSSAI licence" value={f.fssaiImage} onChange={x => set('fssaiImage', x)} error={errors.fssaiImage} />
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-[1fr_220px]"><dl className="space-y-3 text-sm"><div><dt className="text-xs text-ink-3">Licence number</dt><dd className="font-mono font-semibold text-ink">{val.fssaiNumber || '—'}</dd></div><div><dt className="text-xs text-ink-3">Valid until</dt><dd className="font-medium text-ink">{val.fssaiExpiry ? date(val.fssaiExpiry) : '—'}</dd></div></dl><DocView label="FSSAI" url={val.fssaiImage} /></div>

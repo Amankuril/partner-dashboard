@@ -41,7 +41,7 @@ export default function BulkUpload() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title={`Upload ${v.isQc ? 'products' : 'menu'} from a sheet`} subtitle={`Add or update many ${v.items} at once. A row with the same name as an existing ${v.item} updates it.`} />
+      <PageHeader title={`Upload ${v.isQc ? 'products' : 'menu'} from a sheet`} subtitle={`Add or update many ${v.items} at once. A row with the same name as an existing ${v.item} updates it; empty cells keep what is already there.`} />
       <div className="grid gap-5 lg:grid-cols-3">
         {[
           { n: 1, title: 'Download the template', body: `It has the right columns and two sample rows. Keep the header row.`, action: <div className="flex gap-2"><Button size="sm" icon={Download} onClick={() => getTemplate('xlsx')}>Excel (.xlsx)</Button><Button size="sm" variant="secondary" onClick={() => getTemplate('csv')}>CSV</Button></div> },

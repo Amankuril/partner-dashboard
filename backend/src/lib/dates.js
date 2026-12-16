@@ -10,6 +10,17 @@ export const istStart = ymd => new Date(Date.parse(`${ymd}T00:00:00.000Z`) - OFF
 
 export const addDays = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+export const isDay = v => DATE_ONLY.test(String(v)) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+
+/** A date from a form. A plain day means that day in India: from its first moment, or (`end`) to its last. */
+export function dayToDate(v, end = false) {
+  if (!v) return null;
+  if (typeof v === 'string' && DATE_ONLY.test(v)) return isDay(v) ? (end ? new Date(istStart(addDays(v, 1)).getTime() - 1) : istStart(v)) : null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 /** The days from `from` to `to` inclusive, as YYYY-MM-DD. */
 export function daysBetween(from, to) {
   const out = [];

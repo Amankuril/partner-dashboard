@@ -95,7 +95,8 @@ r.post('/', uploadSheet.single('file'), ah(async (req, res) => {
   const wb = new ExcelJS.Workbook();
   const isCsv = /\.csv$/i.test(req.file.originalname) || /csv/.test(req.file.mimetype);
   try {
-    if (isCsv) await wb.csv.read(Readable.from(req.file.buffer));
+    // `map` keeps every CSV cell as typed: a barcode or SKU must not lose its leading zeros to a number
+    if (isCsv) await wb.csv.read(Readable.from(req.file.buffer), { map: v => v });
     else await wb.xlsx.load(req.file.buffer);
   } catch {
     throw badRequest('Could not read the file. Use the template and save it as .xlsx or .csv.');
@@ -151,30 +152,38 @@ r.post('/', uploadSheet.single('file'), ah(async (req, res) => {
     }
   }
 
-  const existing = await Item.find({ outletId: req.outlet._id }).select('name stockQty');
+  const existing = await Item.find({ outletId: req.outlet._id }).select('name stockQty discountPercent variants');
   const byName = new Map(existing.map(i => [i.name.toLowerCase(), i]));
   let created = 0;
   let updated = 0;
   for (const { rec, price, pct } of rows) {
+    const hit = byName.get(rec.name.toLowerCase());
+    // On an update an empty cell means "leave it as it is", so a sheet with only names and prices changes only prices.
+    const given = k => !hit || rec[k] !== '';
+    const discountPercent = given('discountPercent') ? pct : hit.discountPercent || 0;
+    const off = base => Math.round(base * (1 - discountPercent / 100) * 100) / 100;
     const doc = {
       categoryId: catByName.get(rec.category.toLowerCase()),
       name: rec.name,
-      description: rec.description,
       basePrice: price,
-      discountPercent: pct,
-      price: Math.round(price * (1 - pct / 100) * 100) / 100,
-      isAvailable: rec.isAvailable ? yes(rec.isAvailable) : true,
+      discountPercent,
+      price: off(price),
+      ...(given('description') ? { description: rec.description } : {}),
+      ...(given('isAvailable') ? { isAvailable: rec.isAvailable ? yes(rec.isAvailable) : true } : {}),
       ...(rec.image ? { images: [rec.image] } : {}),
     };
+    if (hit?.variants?.length) doc.variants = hit.variants.map(v => ({ ...v.toObject(), price: off(v.basePrice || v.price) }));
     if (type === 'restaurant') {
-      doc.foodType = /^non/i.test(rec.foodType) ? 'Non-Veg' : /^egg/i.test(rec.foodType) ? 'Egg' : 'Veg';
-      doc.preparationTime = rec.preparationTime ? `${num(rec.preparationTime)} min` : '';
+      if (given('foodType')) doc.foodType = /^non/i.test(rec.foodType) ? 'Non-Veg' : /^egg/i.test(rec.foodType) ? 'Egg' : 'Veg';
+      if (given('preparationTime')) doc.preparationTime = rec.preparationTime ? `${num(rec.preparationTime)} min` : '';
     } else {
-      Object.assign(doc, { foodType: 'NA', brand: rec.brand, unitLabel: rec.unitLabel, sku: rec.sku, barcode: rec.barcode, isReturnable: yes(rec.isReturnable), returnDays: num(rec.returnDays) });
+      doc.foodType = 'NA';
+      for (const k of ['brand', 'unitLabel', 'sku', 'barcode']) if (given(k)) doc[k] = rec[k];
+      if (given('isReturnable')) doc.isReturnable = yes(rec.isReturnable);
+      if (given('returnDays')) doc.returnDays = Math.max(0, Math.min(30, num(rec.returnDays)));
       if (rec.stockQty !== '') doc.stockQty = Math.floor(num(rec.stockQty));
-      if (rec.lowStockThreshold !== '') doc.lowStockThreshold = Math.floor(num(rec.lowStockThreshold));
+      if (rec.lowStockThreshold !== '') doc.lowStockThreshold = Math.max(0, Math.floor(num(rec.lowStockThreshold)));
     }
-    const hit = byName.get(rec.name.toLowerCase());
     if (hit) {
       const before = hit.stockQty;
       await Item.updateOne({ _id: hit._id }, doc);

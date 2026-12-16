@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Bell, CheckCheck, CreditCard, LifeBuoy, Megaphone, ShoppingBag, Star, Trash2, User, UtensilsCrossed } from 'lucide-react';
 import { api } from '../../api/client';
+import { useLatest } from '../../hooks/useLatest';
 import { dateTime, timeAgo } from '../../lib/format';
 import { Button, Card, ConfirmDialog, Empty, ErrorState, IconButton, PageHeader, PageLoader, Segmented, cx } from '../../components/ui';
 
@@ -20,8 +21,10 @@ export default function Notifications() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [clear, setClear] = useState(false);
+  const latest = useLatest();
   const load = async () => {
-    try { setData(await api(`/notifications?limit=100&category=${cat}${unreadOnly ? '&unread=true' : ''}`)); setError(null); } catch (e) { setError(e); }
+    const current = latest();
+    try { const d = await api(`/notifications?limit=100&category=${cat}${unreadOnly ? '&unread=true' : ''}`); if (current()) { setData(d); setError(null); } } catch (e) { if (current()) setError(e); }
   };
   useEffect(() => { load(); }, [cat, unreadOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   if (error) return <ErrorState error={error} onRetry={load} />;

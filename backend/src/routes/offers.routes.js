@@ -5,6 +5,7 @@ import { Coupon } from '../models/Coupon.js';
 import { OutletOffer } from '../models/OutletOffer.js';
 import { Outlet } from '../models/Outlet.js';
 import { Item } from '../models/Item.js';
+import { dayToDate } from '../lib/dates.js';
 
 const r = Router();
 const oid = v => /^[a-f\d]{24}$/i.test(String(v || ''));
@@ -37,8 +38,8 @@ async function couponBody(req, b) {
   const minOrder = num(b.minOrderValue);
   if (minOrder < 0) e.minOrderValue = 'Minimum order cannot be negative.';
   if (b.discountType === 'flat' && minOrder && value >= minOrder) e.discountValue = 'The discount must be smaller than the minimum order.';
-  const start = b.startDate ? new Date(b.startDate) : new Date();
-  const end = b.endDate ? new Date(b.endDate) : null;
+  const start = dayToDate(b.startDate) || new Date();
+  const end = dayToDate(b.endDate, true);
   if (end && end <= start) e.endDate = 'The end date must be after the start date.';
   assertValid(e);
   const outletIds = arr(b.outletIds).filter(oid);
@@ -85,7 +86,13 @@ r.delete('/coupons/:id', ah(async (req, res) => {
 
 // ---------- automatic offers of the current outlet ----------
 
-const getOffer = async (outletId, kind) => (await OutletOffer.findOne({ outletId, kind }).lean()) || { kind, isActive: false, offers: [], tiers: [] };
+/** The stored offer, without items deleted since it was saved. */
+async function getOffer(outletId, kind) {
+  const o = (await OutletOffer.findOne({ outletId, kind }).lean()) || { kind, isActive: false, offers: [], tiers: [] };
+  const live = new Set((await Item.find({ _id: { $in: [...o.offers, ...o.tiers].map(x => x.itemId) }, outletId }).select('_id').lean()).map(i => String(i._id)));
+  const keep = x => live.has(String(x.itemId));
+  return { ...o, offers: o.offers.filter(keep), tiers: o.tiers.filter(keep) };
+}
 
 r.get('/outlet-offers', ah(async (req, res) => {
   res.json({ bogo: await getOffer(req.outlet._id, 'bogo'), freebie: await getOffer(req.outlet._id, 'freebie') });

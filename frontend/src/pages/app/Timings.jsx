@@ -4,7 +4,7 @@ import { CalendarOff, Copy, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useVocab } from '../../lib/vocab';
-import { date, hhmm } from '../../lib/format';
+import { date, hhmm, ymd } from '../../lib/format';
 import { DAYS } from '../../lib/validate';
 import { Button, Card, CardHeader, ErrorState, IconButton, PageHeader, PageLoader, Switch, cx } from '../../components/ui';
 
@@ -33,6 +33,7 @@ export default function Timings() {
       await api(`/outlets/${outlet._id}/timings`, { method: 'PUT', body: { outletTimings: t, holidays } });
       toast.success('Hours saved');
       setDirty(false);
+      window.dispatchEvent(new Event('pd:outlet-changed'));
     } catch (e) { toast.error(e.message); } finally { setBusy(false); }
   };
   const openDays = DAYS.filter(d => t[d].isOpen).length;
@@ -88,7 +89,7 @@ export default function Timings() {
           <Card>
             <CardHeader title="Holidays" subtitle="Closed for the whole day" icon={CalendarOff} className="mb-3" />
             <div className="flex gap-2">
-              <input type="date" value={newDay} min={new Date().toISOString().slice(0, 10)} onChange={e => setNewDay(e.target.value)} className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink outline-none focus:border-brand" />
+              <input type="date" value={newDay} min={ymd()} onChange={e => setNewDay(e.target.value)} className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink outline-none focus:border-brand" />
               <Button size="sm" icon={Plus} disabled={!newDay || holidays.includes(newDay)} onClick={() => { setHolidays(h => [...h, newDay].sort()); setNewDay(''); setDirty(true); }}>Add</Button>
             </div>
             <ul className="mt-3 space-y-1.5">

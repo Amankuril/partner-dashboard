@@ -117,8 +117,8 @@ export default function OutletEdit() {
           <Card>
             <CardHeader icon={Clock} title="Timings" subtitle={<>Set different hours per day in <Link to="/timings" className="text-brand-text hover:underline">Operating Hours</Link>.</>} />
             <div className="grid grid-cols-2 gap-4">
-              <Field label="Opens at" type="time" value={f.openingTime} onChange={x => set('openingTime', x)} />
-              <Field label="Closes at" type="time" value={f.closingTime} onChange={x => set('closingTime', x)} />
+              <Field label="Opens at" type="time" value={f.openingTime} onChange={x => set('openingTime', x)} error={errors.openingTime} />
+              <Field label="Closes at" type="time" value={f.closingTime} onChange={x => set('closingTime', x)} error={errors.closingTime} />
             </div>
             <Label>Open on</Label>
             <div className="flex flex-wrap gap-1.5">
@@ -130,7 +130,7 @@ export default function OutletEdit() {
             <CardHeader icon={Phone} title="Contact" subtitle="For customers and delivery partners." />
             <div className="space-y-4">
               <Field label={`${v.Outlet} contact number`} prefix="+91" value={f.contactNumber} filter={KIND.phone} onChange={x => set('contactNumber', x)} error={errors.contactNumber} />
-              <Field label={`${v.Outlet} email`} hint="Optional" type="email" value={f.email} onChange={x => set('email', x)} />
+              <Field label={`${v.Outlet} email`} hint="Optional" type="email" value={f.email} onChange={x => set('email', x)} error={errors.email} />
             </div>
           </Card>
         </div>
@@ -151,9 +151,9 @@ export default function OutletEdit() {
         <Card>
           <CardHeader icon={Truck} title="Delivery" subtitle="How fast and how far you deliver." />
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Delivery time" suffix="min" value={f.estimatedDeliveryTimeMinutes} filter={KIND.int} onChange={x => set('estimatedDeliveryTimeMinutes', x)} />
-            <Field label={`${v.prep} time`} suffix="min" value={f.preparationTimeMinutes} filter={KIND.int} onChange={x => set('preparationTimeMinutes', x)} />
-            <Field label="Delivery radius" suffix="km" value={f.deliveryRadiusKm} filter={KIND.decimal} onChange={x => set('deliveryRadiusKm', x)} />
+            <Field label="Delivery time" suffix="min" value={f.estimatedDeliveryTimeMinutes} filter={KIND.int} onChange={x => set('estimatedDeliveryTimeMinutes', x)} error={errors.estimatedDeliveryTimeMinutes} />
+            <Field label={`${v.prep} time`} suffix="min" value={f.preparationTimeMinutes} filter={KIND.int} onChange={x => set('preparationTimeMinutes', x)} error={errors.preparationTimeMinutes} />
+            <Field label="Delivery radius" suffix="km" value={f.deliveryRadiusKm} filter={KIND.decimal} onChange={x => set('deliveryRadiusKm', x)} error={errors.deliveryRadiusKm} />
             <Field label="Minimum order" prefix="₹" hint="Optional" value={f.minOrderValue} filter={KIND.int} onChange={x => set('minOrderValue', x)} />
             <Field label="Packaging charge" prefix="₹" hint="Per order" value={f.packagingCharge} filter={KIND.int} onChange={x => set('packagingCharge', x)} />
           </div>

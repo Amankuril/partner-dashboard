@@ -8,6 +8,9 @@ export function distanceKm(lat1, lng1, lat2, lng2) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-/** The first zone whose circle holds the point, else null. */
-export const zoneFor = (zones, lat, lng) =>
-  lat == null || lng == null ? null : zones.find(z => z.isActive !== false && distanceKm(z.latitude, z.longitude, lat, lng) <= z.radiusKm) || null;
+/** The zone whose circle holds the point, else null. Where zones overlap, `currentId` is kept if it still fits. */
+export function zoneFor(zones, lat, lng, currentId) {
+  if (lat == null || lng == null) return null;
+  const hits = zones.filter(z => z.isActive !== false && distanceKm(z.latitude, z.longitude, lat, lng) <= z.radiusKm);
+  return hits.find(z => String(z._id) === String(currentId)) || hits[0] || null;
+}

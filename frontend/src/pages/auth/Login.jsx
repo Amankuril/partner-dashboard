@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { ArrowLeft, ArrowRight, KeyRound, Pencil, Phone } from 'lucide-react';
 import AuthLayout from '../../components/layout/AuthLayout';
@@ -45,6 +45,7 @@ function OtpBoxes({ value, onChange, onComplete, error }) {
 export default function Login() {
   const { type } = useParams();
   const nav = useNavigate();
+  const loc = useLocation();
   const { signIn } = useAuth();
   const [step, setStep] = useState('phone');
   const [phone, setPhone] = useState('');
@@ -88,7 +89,7 @@ export default function Login() {
       if (d.status === 'registered') {
         await signIn(d.token);
         toast.success(`Welcome back, ${d.partner.ownerName.split(' ')[0]}!`);
-        nav('/dashboard', { replace: true });
+        nav(loc.state?.from || '/dashboard', { replace: true });
       } else {
         onboarding.set({ token: d.onboardingToken, phone, type, at: Date.now() });
         nav(`/register/${type}`);

@@ -22,7 +22,7 @@ async function reassign(partnerId) {
   const zones = await Zone.find({ partnerId, isActive: true }).lean();
   const outlets = await Outlet.find({ partnerId, deletedAt: null });
   await Promise.all(outlets.map(o => {
-    o.zoneId = zoneFor(zones, o.latitude, o.longitude)?._id || null;
+    o.zoneId = zoneFor(zones, o.latitude, o.longitude, o.zoneId)?._id || null;
     return o.save();
   }));
 }

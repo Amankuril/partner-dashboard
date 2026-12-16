@@ -8,23 +8,21 @@ import { env } from '../config/env.js';
 export const UPLOAD_DIR = path.resolve(process.cwd(), 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const IMAGE = /^image\/(jpeg|png|webp|gif|avif)$/;
-const DOC = /^(application\/pdf)$/;
+// The stored file's extension comes from this list, never from the uploaded name: a file called x.html sent as
+// image/png would otherwise be served as a web page from our own domain.
+const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/avif': '.avif', 'application/pdf': '.pdf' };
 const SHEET = /(spreadsheetml|ms-excel|text\/csv|application\/csv|text\/plain|octet-stream)/;
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
-  filename: (_req, file, cb) => {
-    const ext = (path.extname(file.originalname) || '').toLowerCase().replace(/[^.a-z0-9]/g, '').slice(0, 6) || '.bin';
-    cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
-  },
+  filename: (_req, file, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(16).toString('hex')}${EXT[file.mimetype]}`),
 });
 
 /** Photos (and PDFs for documents), up to 8 MB, saved on this server's disk. */
 export const uploadImage = multer({
   storage,
   limits: { fileSize: 8 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => (IMAGE.test(file.mimetype) || DOC.test(file.mimetype) ? cb(null, true) : cb(badRequest('Upload a JPG, PNG, WEBP or PDF file.'))),
+  fileFilter: (_req, file, cb) => (EXT[file.mimetype] ? cb(null, true) : cb(badRequest('Upload a JPG, PNG, WEBP or PDF file.'))),
 });
 
 /** A menu / product sheet, kept in memory only while it is read. */
@@ -34,7 +32,6 @@ export const uploadSheet = multer({
   fileFilter: (_req, file, cb) => (SHEET.test(file.mimetype) || /\.(xlsx|csv)$/i.test(file.originalname) ? cb(null, true) : cb(badRequest('Upload an .xlsx or .csv file.'))),
 });
 
-/** The public link of a stored file. */
 /**
  * The link saved for an uploaded file. With PUBLIC_BASE_URL it is absolute (API on its own domain);
  * without it, it is relative (/uploads/…), so it loads from whatever site the page is on: the Vite proxy

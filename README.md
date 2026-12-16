@@ -25,7 +25,7 @@ npm run dev                 # http://localhost:5173
 
 **Demo login:** any valid 10-digit Indian mobile number (starting 6–9) and the OTP `123456` (set by `OTP_FIXED_CODE`). No SMS is sent.
 
-The server creates its starting data (platform categories, brands and policy pages) on first start; `npm run seed` does the same on demand.
+The server creates its starting data (platform categories, brands and policy pages) on first start; `npm run seed` does the same on demand. `npm test` in `backend` checks the opening-hours logic.
 
 ## What is inside
 

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { AlertTriangle, Boxes, History, ImageOff, PackageX, Plus, Save, Search, ToggleLeft } from 'lucide-react';
 import { api } from '../../api/client';
+import { useLatest } from '../../hooks/useLatest';
 import { useVocab } from '../../lib/vocab';
 import { dateTime, inr, number, titleCase } from '../../lib/format';
 import { KIND } from '../../lib/validate';
@@ -16,20 +17,25 @@ function Availability() {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
   const [picked, setPicked] = useState([]);
+  const [error, setError] = useState(null);
   const load = async () => {
     const [i, c] = await Promise.all([api('/catalog/items'), api('/catalog/categories')]);
     setItems(i.items);
     setCats(c.categories);
+    setError(null);
   };
-  useEffect(() => { load().catch(e => toast.error(e.message)); }, []);
+  useEffect(() => { load().catch(setError); }, []);
   const shown = useMemo(() => (items || []).filter(i => (filter === 'all' || (filter === 'off' ? !i.isAvailable : i.isAvailable)) && (!q || i.name.toLowerCase().includes(q.toLowerCase()))), [items, q, filter]);
+  if (error && !items) return <ErrorState error={error} onRetry={() => load().catch(setError)} />;
   if (!items) return <PageLoader />;
   const off = items.filter(i => !i.isAvailable).length;
   const setMany = async on => {
-    await api('/catalog/items/availability', { method: 'POST', body: { ids: picked, isAvailable: on } });
-    toast.success(`${picked.length} ${v.items} ${on ? 'back on' : 'marked sold out'}`);
-    setPicked([]);
-    load();
+    try {
+      await api('/catalog/items/availability', { method: 'POST', body: { ids: picked, isAvailable: on } });
+      toast.success(`${picked.length} ${v.items} ${on ? 'back on' : 'marked sold out'}`);
+      setPicked([]);
+      await load();
+    } catch (e) { toast.error(e.message); }
   };
   const groups = cats.map(c => ({ ...c, list: shown.filter(i => String(i.categoryId) === c.id) })).filter(g => g.list.length);
   return (
@@ -89,13 +95,15 @@ function Stock() {
   const [history, setHistory] = useState(null);
   const [bulk, setBulk] = useState(false);
   const [edits, setEdits] = useState({});
+  const latest = useLatest();
 
   const load = async () => {
+    const current = latest();
     try {
       const qs = new URLSearchParams({ ...(status !== 'all' ? { status } : {}), ...(q ? { q } : {}), ...(cat ? { categoryId: cat } : {}) });
-      setData(await api(`/catalog/stock?${qs}`));
-      setError(null);
-    } catch (e) { setError(e); }
+      const d = await api(`/catalog/stock?${qs}`);
+      if (current()) { setData(d); setError(null); }
+    } catch (e) { if (current()) setError(e); }
   };
   useEffect(() => { api('/catalog/categories').then(d => setCats(d.categories)).catch(() => {}); }, []);
   useEffect(() => { const t = setTimeout(load, q ? 300 : 0); return () => clearTimeout(t); }, [status, q, cat]); // eslint-disable-line react-hooks/exhaustive-deps

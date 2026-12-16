@@ -26,7 +26,7 @@ export default function Returns() {
   if (!data) return <PageLoader />;
   const act = async (path, body, msg) => {
     setBusy(path);
-    try { const d = await api(`/returns/${open._id}/${path}`, { method: 'PATCH', body }); toast.success(msg); setOpen(d.return); load(); } catch (e) { toast.error(e.message); } finally { setBusy(''); }
+    try { const d = await api(`/returns/${open._id}/${path}`, { method: 'PATCH', body }); toast.success(msg); setOpen(d.return); load(); } finally { setBusy(''); }
   };
   return (
     <div>
@@ -47,8 +47,8 @@ export default function Returns() {
       </Card>
       {open && (
         <Drawer open onClose={() => setOpen(null)} title={`Return for ${open.orderNumber}`} subtitle={dateTime(open.createdAt)}
-          footer={open.status === 'requested' ? <><Button variant="danger-soft" icon={X} onClick={() => setReject(open)}>Reject</Button><Button icon={Check} loading={busy === 'approve'} onClick={() => act('approve', {}, 'Return approved')}>Approve return</Button></>
-            : open.status === 'approved' ? <><Checkbox checked={restock} onChange={setRestock} label="Put the items back in stock" /><Button icon={PackageCheck} loading={busy === 'received'} onClick={() => act('received', { restock }, 'Marked received')}>Item received</Button></> : null}>
+          footer={open.status === 'requested' ? <><Button variant="danger-soft" icon={X} onClick={() => setReject(open)}>Reject</Button><Button icon={Check} loading={busy === 'approve'} onClick={() => act('approve', {}, 'Return approved').catch(e => toast.error(e.message))}>Approve return</Button></>
+            : open.status === 'approved' ? <><Checkbox checked={restock} onChange={setRestock} label="Put the items back in stock" /><Button icon={PackageCheck} loading={busy === 'received'} onClick={() => act('received', { restock }, 'Marked received').catch(e => toast.error(e.message))}>Item received</Button></> : null}>
           <div className="space-y-4">
             <Badge tone={STATUS[open.status][1]} dot>{STATUS[open.status][0]}</Badge>
             <Card className="p-4"><p className="text-xs text-ink-3">Reason</p><p className="mt-1 text-sm text-ink">{open.reason}</p>{open.rejectReason && <p className="mt-2 text-sm text-danger">Rejected: {open.rejectReason}</p>}</Card>

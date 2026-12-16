@@ -18,6 +18,9 @@ export const dateShort = d => (d ? new Date(d).toLocaleDateString('en-IN', { day
 export const dateTime = d => (d ? new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
 export const time = d => (d ? new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '');
 
+/** The India day (YYYY-MM-DD) of a moment, for date inputs. toISOString() would give yesterday until 5:30 am. */
+export const ymd = (d = new Date()) => (d ? new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : '');
+
 export function timeAgo(iso) {
   const t = new Date(iso).getTime();
   if (!t) return '';

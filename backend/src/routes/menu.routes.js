@@ -7,7 +7,10 @@ import { Item } from '../models/Item.js';
 import { Addon } from '../models/Addon.js';
 import { Combo } from '../models/Combo.js';
 import { ItemBrand, StockMovement } from '../models/Misc.js';
+import { OutletOffer } from '../models/OutletOffer.js';
 import { rulesFor } from '../services/settings.js';
+import { stockStatus, stockUnits } from '../services/stock.js';
+import { dayToDate } from '../lib/dates.js';
 
 const r = Router();
 const oid = v => /^[a-f\d]{24}$/i.test(String(v || ''));
@@ -27,10 +30,15 @@ r.get('/categories', ah(async (req, res) => {
   });
 }));
 
+async function checkCategoryName(req, name, exceptId) {
+  if (name.length < 2) throw badRequest('Name the category.');
+  const same = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+  if (await Category.exists({ ...categoryScope(req), name: same, ...(exceptId ? { _id: { $ne: exceptId } } : {}) })) throw conflict('A category with this name already exists.');
+}
+
 r.post('/categories', ah(async (req, res) => {
   const name = str(req.body.name);
-  if (name.length < 2) throw badRequest('Name the category.');
-  if (await Category.exists({ ...categoryScope(req), name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') })) throw conflict('A category with this name already exists.');
+  await checkCategoryName(req, name);
   const c = await Category.create({ outletId: req.outlet._id, vertical: req.partner.type, name, image: str(req.body.image), foodTypeScope: ['Veg', 'Non-Veg', 'Both'].includes(req.body.foodTypeScope) ? req.body.foodTypeScope : 'Both', isActive: req.body.isActive === undefined ? true : bool(req.body.isActive) });
   res.status(201).json({ category: { ...c.toObject(), id: String(c._id), itemCount: 0 } });
 }));
@@ -43,7 +51,7 @@ const ownCategory = async (req) => {
 
 r.patch('/categories/:id', ah(async (req, res) => {
   const c = await ownCategory(req);
-  if (req.body.name !== undefined) { if (str(req.body.name).length < 2) throw badRequest('Name the category.'); c.name = str(req.body.name); }
+  if (req.body.name !== undefined) { await checkCategoryName(req, str(req.body.name), c._id); c.name = str(req.body.name); }
   if (req.body.image !== undefined) c.image = str(req.body.image);
   if (req.body.isActive !== undefined) c.isActive = bool(req.body.isActive);
   if (req.body.foodTypeScope !== undefined && ['Veg', 'Non-Veg', 'Both'].includes(req.body.foodTypeScope)) c.foodTypeScope = req.body.foodTypeScope;
@@ -72,6 +80,9 @@ const slabs = (list, price, maxPct) => {
   return out.slice(0, 5);
 };
 
+/** A stock count from a form: whole units, never below 0; empty = not tracked. */
+const stockCount = v => { const n = optNum(v); return n == null ? null : Math.max(0, Math.floor(n)); };
+
 /** The item form, checked and turned into what is stored. */
 async function itemFromBody(req, b, existing) {
   const grocery = req.partner.type === 'grocery';
@@ -96,8 +107,11 @@ async function itemFromBody(req, b, existing) {
       if (str(v.name).length < 1) throw badRequest('Name every variant (like Half / Full, 500 g / 1 kg).');
       if (!(vb > 0)) throw badRequest(`Enter the price of ${str(v.name)}.`);
       const vp = sellPrice(vb, discountPercent);
-      return { ...(oid(v._id || v.id) ? { _id: v._id || v.id } : {}), name: str(v.name), basePrice: vb, price: vp, sku: str(v.sku), stockQty: optNum(v.stockQty), lowStockThreshold: optNum(v.lowStockThreshold), bulkSlabs: grocery ? slabs(v.bulkSlabs, vp, maxPct) : [] };
+      return { ...(oid(v._id || v.id) ? { _id: v._id || v.id } : {}), name: str(v.name), basePrice: vb, price: vp, sku: str(v.sku), stockQty: stockCount(v.stockQty), lowStockThreshold: stockCount(v.lowStockThreshold), bulkSlabs: grocery ? slabs(v.bulkSlabs, vp, maxPct) : [] };
     });
+  } else if (discountPercent !== existing?.discountPercent) {
+    // the discount applies to every variant, so a new one reprices them too
+    variants = variants.map(v => ({ ...v, price: sellPrice(v.basePrice || v.price, discountPercent) }));
   }
   if (variantsEnabled && !variants.length) throw badRequest('Add at least one variant, or turn variants off.');
 
@@ -117,8 +131,8 @@ async function itemFromBody(req, b, existing) {
   if (b.mealTimes !== undefined) out.mealTimes = arr(b.mealTimes).filter(m => MEAL_TIMES.includes(m));
   if (b.tags !== undefined) out.tags = arr(b.tags).map(str).filter(Boolean).slice(0, 8);
   if (grocery) {
-    if (b.stockQty !== undefined) out.stockQty = optNum(b.stockQty);
-    if (b.lowStockThreshold !== undefined) out.lowStockThreshold = optNum(b.lowStockThreshold);
+    if (b.stockQty !== undefined) out.stockQty = stockCount(b.stockQty);
+    if (b.lowStockThreshold !== undefined) out.lowStockThreshold = stockCount(b.lowStockThreshold);
     if (b.isReturnable !== undefined) out.isReturnable = bool(b.isReturnable);
     if (b.returnDays !== undefined) out.returnDays = Math.max(0, Math.min(30, num(b.returnDays)));
     if (b.minOrderQuantity !== undefined) out.minOrderQuantity = Math.max(1, num(b.minOrderQuantity, 1));
@@ -175,6 +189,9 @@ r.delete('/items/:id', ah(async (req, res) => {
   const inCombo = await Combo.exists({ outletId: req.outlet._id, 'components.itemId': it._id });
   if (inCombo) throw conflict('This dish is part of a combo. Remove it from the combo first.', 'IN_COMBO');
   await it.deleteOne();
+  // an automatic offer must not point at a dish that is gone; one left with nothing in it switches off
+  await OutletOffer.updateMany({ outletId: req.outlet._id }, { $pull: { offers: { itemId: it._id }, tiers: { itemId: it._id } } });
+  await OutletOffer.updateMany({ outletId: req.outlet._id, offers: { $size: 0 }, tiers: { $size: 0 } }, { isActive: false });
   res.json({ removed: true });
 }));
 
@@ -242,7 +259,7 @@ r.get('/combos', ah(async (req, res) => {
   res.json({ combos: combos.map(c => ({ ...c, id: String(c._id), state: comboState(c) })) });
 }));
 
-async function comboBody(req, b) {
+async function comboBody(req, b, existing) {
   if (str(b.name).length < 2) throw badRequest('Name the combo.');
   const comps = arr(b.components).filter(c => oid(c.itemId));
   if (comps.length < 2 && !(comps.length === 1 && num(comps[0].quantity, 1) > 1)) throw badRequest('A combo needs at least two dishes.');
@@ -257,11 +274,13 @@ async function comboBody(req, b) {
   const price = round(num(b.price ?? b.comboPrice));
   if (!(price > 0)) throw badRequest('Enter the combo price.');
   if (price >= strikePrice) throw badRequest(`The combo price must be below ₹${strikePrice} (the dishes bought separately).`);
-  const startDate = b.startDate ? new Date(b.startDate) : null;
-  const endDate = b.endDate ? new Date(b.endDate) : null;
+  const startDate = dayToDate(b.startDate);
+  const endDate = dayToDate(b.endDate, true);
   if (startDate && endDate && endDate <= startDate) throw badRequest('The end date must be after the start date.');
-  const stockTotal = optNum(b.stockTotal ?? b.availableQuantity);
-  return { name: str(b.name), description: str(b.description), image: str(b.image), price, strikePrice, components, startDate, endDate, stockTotal, stock: stockTotal, ...(b.isActive !== undefined ? { isActive: bool(b.isActive) } : {}) };
+  const stockTotal = stockCount(b.stockTotal ?? b.availableQuantity);
+  // editing a combo keeps what has been sold of it
+  const sold = existing?.stockTotal != null ? Math.max(0, existing.stockTotal - (existing.stock ?? existing.stockTotal)) : 0;
+  return { name: str(b.name), description: str(b.description), image: str(b.image), price, strikePrice, components, startDate, endDate, stockTotal, stock: stockTotal == null ? null : Math.max(0, stockTotal - sold), ...(b.isActive !== undefined ? { isActive: bool(b.isActive) } : {}) };
 }
 
 r.post('/combos', ah(async (req, res) => {
@@ -272,7 +291,7 @@ r.post('/combos', ah(async (req, res) => {
 r.put('/combos/:id', ah(async (req, res) => {
   const c = oid(req.params.id) && (await Combo.findOne({ _id: req.params.id, outletId: req.outlet._id }));
   if (!c) throw notFound('Combo not found.');
-  Object.assign(c, await comboBody(req, req.body || {}));
+  Object.assign(c, await comboBody(req, req.body || {}, c));
   await c.save();
   res.json({ combo: { ...c.toObject(), id: String(c._id), state: comboState(c) } });
 }));
@@ -296,8 +315,7 @@ r.delete('/combos/:id', ah(async (req, res) => {
 const stockRow = (it, v) => {
   const qty = v ? v.stockQty : it.stockQty;
   const low = v ? v.lowStockThreshold ?? it.lowStockThreshold : it.lowStockThreshold;
-  const status = qty == null ? 'untracked' : qty <= 0 ? 'out' : low != null && qty <= low ? 'low' : 'in';
-  return { itemId: String(it._id), variantId: v ? String(v._id) : '', name: it.name, variantName: v?.name || '', unitLabel: it.unitLabel, image: it.images?.[0] || '', categoryId: String(it.categoryId), sku: v?.sku || it.sku, price: v ? v.price : it.price, stockQty: qty, lowStockThreshold: low, status, isAvailable: it.isAvailable };
+  return { itemId: String(it._id), variantId: v ? String(v._id) : '', name: it.name, variantName: v?.name || '', unitLabel: it.unitLabel, image: it.images?.[0] || '', categoryId: String(it.categoryId), sku: v?.sku || it.sku, price: v ? v.price : it.price, stockQty: qty, lowStockThreshold: low, status: stockStatus(qty, low), isAvailable: it.isAvailable };
 };
 
 r.get('/stock', ah(async (req, res) => {
@@ -305,13 +323,14 @@ r.get('/stock', ah(async (req, res) => {
   if (oid(req.query.categoryId)) q.categoryId = req.query.categoryId;
   if (req.query.q) q.name = new RegExp(String(req.query.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
   const items = await Item.find(q).sort({ name: 1 }).lean();
-  let rows = items.flatMap(it => (it.variantsEnabled && it.variants.length ? it.variants.map(v => stockRow(it, v)) : [stockRow(it)]));
+  let rows = items.flatMap(it => stockUnits(it).map(u => stockRow(it, u.variant)));
   const summary = rows.reduce((s, x) => ({ ...s, total: s.total + 1, [x.status]: (s[x.status] || 0) + 1, value: s.value + (x.stockQty > 0 ? x.stockQty * x.price : 0) }), { total: 0, in: 0, low: 0, out: 0, untracked: 0, value: 0 });
   if (['in', 'low', 'out', 'untracked'].includes(req.query.status)) rows = rows.filter(x => x.status === req.query.status);
   res.json({ rows, summary });
 }));
 
-async function adjust(req, { itemId, variantId, mode, value, lowStockThreshold }, source, session) {
+/** Checks one stock change and works out the new count, without saving it. */
+async function planAdjust(req, { itemId, variantId, mode, value, lowStockThreshold }, session) {
   if (!oid(itemId)) throw badRequest('Unknown product.');
   const it = await Item.findOne({ _id: itemId, outletId: req.outlet._id }).session(session || null);
   if (!it) throw notFound('Product not found.');
@@ -319,13 +338,20 @@ async function adjust(req, { itemId, variantId, mode, value, lowStockThreshold }
   if (variantId && !v) throw notFound('Variant not found.');
   const target = v || it;
   const before = target.stockQty ?? 0;
+  if (optNum(value) == null) throw badRequest(`Enter the stock of ${it.name}.`);
   const n = Math.floor(num(value));
   const after = mode === 'add' ? before + n : n;
   if (after < 0) throw badRequest(`Stock of ${it.name} cannot go below 0.`);
   if (after > 1000000) throw badRequest('That is more stock than we can track.');
   target.stockQty = after;
-  if (lowStockThreshold !== undefined) target.lowStockThreshold = optNum(lowStockThreshold);
-  if (after > 0 && !it.isAvailable && source !== 'order') it.isAvailable = true;
+  if (lowStockThreshold !== undefined) target.lowStockThreshold = stockCount(lowStockThreshold);
+  // back on sale when it was out; a product switched off while in stock was switched off on purpose
+  if (before <= 0 && after > 0) it.isAvailable = true;
+  return { it, v, before, after };
+}
+
+async function adjust(req, row, source, session) {
+  const { it, v, before, after } = await planAdjust(req, row, session);
   await it.save({ session });
   await StockMovement.create([{ outletId: req.outlet._id, itemId: it._id, variantId: v?._id || null, change: after - before, before, after, source, note: str(req.body?.note) }], { session });
   return stockRow(it, v);
@@ -350,7 +376,8 @@ r.post('/stock/bulk', ah(async (req, res) => {
     });
   } catch (e) {
     if (/Transaction numbers|replica set/i.test(e.message)) {
-      // A standalone MongoDB has no transactions: apply one by one instead.
+      // A standalone MongoDB has no transactions: check every row first, then apply them one by one.
+      for (const row of rows) await planAdjust(req, row);
       out = [];
       for (const row of rows) out.push(await adjust(req, row, 'bulk'));
     } else throw e;

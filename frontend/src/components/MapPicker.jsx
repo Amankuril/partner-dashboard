@@ -67,13 +67,17 @@ export default function MapPicker({ latitude, longitude, onChange, radiusKm, hei
   const [center, setCenter] = useState(has ? [Number(latitude), Number(longitude)] : DEFAULT_CENTER);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const picks = useRef(0);
 
   const pick = async (lat, lng, recenter = false) => {
     const p = [Number(lat.toFixed(6)), Number(lng.toFixed(6))];
+    picks.current += 1;
+    const mine = picks.current;
     if (recenter) setCenter(p);
     onChange({ latitude: p[0], longitude: p[1], address: null });
     const address = await reverseGeocode(p[0], p[1]);
-    if (address) onChange({ latitude: p[0], longitude: p[1], address });
+    // the pin may have moved again while the address was looked up: the newest one wins
+    if (address && mine === picks.current) onChange({ latitude: p[0], longitude: p[1], address });
   };
 
   const search = async e => {

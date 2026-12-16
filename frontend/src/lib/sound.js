@@ -33,3 +33,8 @@ export function playChime(kind = 'classic', volume = 80) {
     }
   } catch { /* no audio available */ }
 }
+
+/** A system notification. Chrome on Android has the API but refuses to be called this way, so a failure is ignored. */
+export function desktopNotify(title, body) {
+  try { new Notification(title, { body }); } catch { /* not supported here */ }
+}

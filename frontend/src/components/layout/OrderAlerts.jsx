@@ -4,7 +4,7 @@ import { BellRing, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { inr } from '../../lib/format';
-import { playChime } from '../../lib/sound';
+import { desktopNotify, playChime } from '../../lib/sound';
 import { Button } from '../ui';
 
 /**
@@ -22,20 +22,23 @@ export default function OrderAlerts() {
     let alive = true;
     const check = async () => {
       try {
-        const d = await api('/orders?status=new&limit=20');
+        const d = await api('/orders?status=new&limit=200');
         if (!alive) return;
-        const ids = new Set(d.orders.map(o => o._id));
-        if (seen.current) {
-          const fresh = d.orders.filter(o => !seen.current.has(o._id));
+        const first = !seen.current;
+        const fresh = first ? [] : d.orders.filter(o => !seen.current.has(o._id));
+        // remembered before ringing, so nothing below can make the same order ring again on the next round
+        seen.current = new Set([...(seen.current || []), ...d.orders.map(o => o._id)]);
+        // accepted or cancelled meanwhile (on another screen): stop ringing for it
+        setAlert(a => (a && !d.orders.some(o => o._id === a.order._id) ? null : a));
+        if (!first) {
           if (fresh.length) {
             setAlert({ count: fresh.length, order: fresh[0] });
             playChime(settings.sound, settings.volume ?? 80);
             if (settings.desktop !== false && 'Notification' in window && Notification.permission === 'granted') {
-              new Notification('New order', { body: `${fresh[0].orderId} · ${inr(fresh[0].pricing?.total)}` });
+              desktopNotify('New order', `${fresh[0].orderId} · ${inr(fresh[0].pricing?.total)}`);
             }
           }
         }
-        seen.current = ids;
       } catch { /* try again next round */ }
     };
     check();

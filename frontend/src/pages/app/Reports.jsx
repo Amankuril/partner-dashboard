@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { BarChart3, Clock, CreditCard, Download, ShoppingBag, Store, TrendingUp } from 'lucide-react';
 import { api } from '../../api/client';
+import { useLatest } from '../../hooks/useLatest';
 import { useVocab } from '../../lib/vocab';
 import { date, dateShort, inr, number, titleCase } from '../../lib/format';
 import { BarsChart, DonutChart, TrendChart } from '../../components/Charts';
-import { Button, Card, CardHeader, Empty, ErrorState, Field, PageHeader, PageLoader, Progress, Segmented, Select, Stat, Table } from '../../components/ui';
+import { Alert, Button, Card, CardHeader, Empty, ErrorState, Field, PageHeader, PageLoader, Progress, Segmented, Select, Stat, Table } from '../../components/ui';
 
 const RANGES = [{ value: 'today', label: 'Today' }, { value: 'week', label: '7 days' }, { value: 'month', label: 'This month' }, { value: 'year', label: 'This year' }, { value: 'custom', label: 'Custom' }];
 
@@ -24,13 +25,15 @@ export default function Reports() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const latest = useLatest();
   const load = async () => {
     if (range === 'custom' && !(from && to)) return;
     setLoading(true);
-    try { setData(await api(`/reports?${new URLSearchParams({ range, outlet, ...(range === 'custom' ? { from, to } : {}) })}`)); setError(null); } catch (e) { setError(e); } finally { setLoading(false); }
+    const current = latest();
+    try { const d = await api(`/reports?${new URLSearchParams({ range, outlet, ...(range === 'custom' ? { from, to } : {}) })}`); if (current()) { setData(d); setError(null); } } catch (e) { if (current()) setError(e); } finally { if (current()) setLoading(false); }
   };
   useEffect(() => { load(); }, [range, outlet, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (error) return <ErrorState error={error} onRetry={load} />;
+  if (error && !data) return <ErrorState error={error} onRetry={load} />;
   if (!data) return <PageLoader />;
   const t = data.totals;
   const exportCsv = () => {
@@ -50,6 +53,7 @@ export default function Reports() {
         {data.outlets.length > 1 && <div className="ml-auto w-60"><Select value={outlet} onChange={setOutlet} options={[{ value: 'all', label: `All ${v.outlets}` }, ...data.outlets.map(o => ({ value: o.id, label: o.name }))]} /></div>}
         {loading && <span className="text-xs text-ink-3">Updating…</span>}
       </Card>
+      {error && <Alert tone="danger" className="mb-5" title="This period could not be loaded">{error.message} The numbers below are from the last period you opened.</Alert>}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
         <Stat label="Orders" value={number(t.orders)} delta={data.change.orders} icon={ShoppingBag} />
         <Stat label="Sales" value={inr(t.sales)} delta={data.change.sales} icon={TrendingUp} tone="info" />

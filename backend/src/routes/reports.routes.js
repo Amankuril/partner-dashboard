@@ -1,15 +1,20 @@
 import { Router } from 'express';
-import mongoose from 'mongoose';
-import { ah } from '../lib/http.js';
+import { ah, badRequest } from '../lib/http.js';
 import { Outlet } from '../models/Outlet.js';
 import { Item } from '../models/Item.js';
-import { periodOf, addDays, istDay } from '../lib/dates.js';
+import { periodOf, addDays, daysBetween, isDay, istDay } from '../lib/dates.js';
+import { stockStatus, stockUnits } from '../services/stock.js';
 import { byHour, byOutlet, dailySeries, orderMatch, paymentMix, pctChange, performance, topItems, totals } from '../services/reports.js';
 
 const r = Router();
 
 /** Earnings and sales for any period, for one outlet or all of them (Daily Sales & Reports). */
 r.get('/reports', ah(async (req, res) => {
+  if (req.query.range === 'custom') {
+    const { from: a, to: b } = req.query;
+    if (!isDay(a) || !isDay(b)) throw badRequest('Pick a start and an end date.');
+    if (daysBetween(a < b ? a : b, a < b ? b : a).length > 366) throw badRequest('Pick a period of up to one year.');
+  }
   const { from, to, prevFrom, prevTo } = periodOf(req.query.range || 'week', req.query.from, req.query.to);
   const outlets = await Outlet.find({ partnerId: req.partner._id, deletedAt: null }).select('name').lean();
   const outletId = req.query.outlet && req.query.outlet !== 'all' && outlets.some(o => String(o._id) === req.query.outlet) ? req.query.outlet : null;
@@ -41,17 +46,17 @@ r.get('/insights', ah(async (req, res) => {
   const match = orderMatch(req.partner._id, scope, from, today);
   const prevMatch = orderMatch(req.partner._id, scope, addDays(from, -days), addDays(from, -1));
   const [perf, prevPerf, items, hours, series, t] = await Promise.all([performance(match), performance(prevMatch), topItems(match, 5), byHour(match), dailySeries(match, from, today), totals(match)]);
-  const catalog = await Item.aggregate([
-    { $match: { outletId: new mongoose.Types.ObjectId(String(req.outlet._id)) } },
-    { $group: {
-      _id: null,
-      total: { $sum: 1 },
-      off: { $sum: { $cond: ['$isAvailable', 0, 1] } },
-      low: { $sum: { $cond: [{ $and: [{ $ne: ['$stockQty', null] }, { $ne: ['$lowStockThreshold', null] }, { $gt: ['$stockQty', 0] }, { $lte: ['$stockQty', '$lowStockThreshold'] }] }, 1, 0] } },
-      out: { $sum: { $cond: [{ $and: [{ $ne: ['$stockQty', null] }, { $lte: ['$stockQty', 0] }] }, 1, 0] } },
-      noImage: { $sum: { $cond: [{ $eq: [{ $size: { $ifNull: ['$images', []] } }, 0] }, 1, 0] } },
-    } },
-  ]);
+  const products = await Item.find({ outletId: req.outlet._id }).select('isAvailable images stockQty lowStockThreshold variantsEnabled variants.stockQty variants.lowStockThreshold').lean();
+  const catalog = { total: products.length, unavailable: 0, lowStock: 0, outOfStock: 0, withoutImage: 0 };
+  for (const it of products) {
+    if (!it.isAvailable) catalog.unavailable += 1;
+    if (!it.images?.length) catalog.withoutImage += 1;
+    for (const u of stockUnits(it)) {
+      const st = stockStatus(u.qty, u.low);
+      if (st === 'low') catalog.lowStock += 1;
+      else if (st === 'out') catalog.outOfStock += 1;
+    }
+  }
   res.json({
     days,
     ...perf,
@@ -61,7 +66,7 @@ r.get('/insights', ah(async (req, res) => {
     byHour: hours,
     peakHour: hours.reduce((best, h) => (h.orders > best.orders ? h : best), { orders: 0, label: '' }),
     series,
-    catalog: catalog[0] ? { total: catalog[0].total, unavailable: catalog[0].off, lowStock: catalog[0].low, outOfStock: catalog[0].out, withoutImage: catalog[0].noImage } : { total: 0, unavailable: 0, lowStock: 0, outOfStock: 0, withoutImage: 0 },
+    catalog,
   });
 }));
 

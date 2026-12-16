@@ -53,7 +53,7 @@ r.get('/support/faqs', (_req, res) => res.json({ faqs: FAQS, contact: { phone: '
 
 r.get('/support/tickets', ah(async (req, res) => {
   const q = { partnerId: req.partner._id };
-  if (req.query.status && req.query.status !== 'all') q.status = req.query.status;
+  if (req.query.status && req.query.status !== 'all') q.status = req.query.status === 'open' ? { $in: ['open', 'in-progress'] } : String(req.query.status);
   res.json({ tickets: await Ticket.find(q).sort({ updatedAt: -1 }).limit(100).lean() });
 }));
 

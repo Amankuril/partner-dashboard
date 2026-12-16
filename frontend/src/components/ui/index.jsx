@@ -1,6 +1,7 @@
-import { forwardRef, useEffect, useId, useState } from 'react';
+import { forwardRef, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
+import toast from 'react-hot-toast';
 import { AlertCircle, Check, ChevronDown, Inbox, Loader2, X } from 'lucide-react';
 
 export const cx = clsx;
@@ -328,19 +329,33 @@ export function Alert({ tone = 'info', icon: Icon = AlertCircle, title, children
 
 // ---------- overlays ----------
 
-function useEscape(open, onClose) {
+const overlays = []; // open modals and drawers, the top one last
+let pageOverflow = '';
+
+/** Escape closes the top overlay only, and the page behind scrolls again once the last one is gone. */
+function useOverlay(open, onClose) {
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
   useEffect(() => {
     if (!open) return undefined;
-    const on = e => e.key === 'Escape' && onClose?.();
+    const me = {};
+    if (!overlays.length) {
+      pageOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    overlays.push(me);
+    const on = e => { if (e.key === 'Escape' && overlays.at(-1) === me) close.current?.(); };
     window.addEventListener('keydown', on);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', on); document.body.style.overflow = prev; };
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener('keydown', on);
+      overlays.splice(overlays.indexOf(me), 1);
+      if (!overlays.length) document.body.style.overflow = pageOverflow;
+    };
+  }, [open]);
 }
 
 export function Modal({ open, onClose, title, subtitle, children, footer, size = 'md' }) {
-  useEscape(open, onClose);
+  useOverlay(open, onClose);
   if (!open) return null;
   const w = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }[size];
   return createPortal(
@@ -364,11 +379,11 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
 
 /** A panel that slides in from the right: the desktop home for item and order forms. */
 export function Drawer({ open, onClose, title, subtitle, children, footer, width = 'max-w-xl' }) {
-  useEscape(open, onClose);
+  useOverlay(open, onClose);
   if (!open) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/35 backdrop-blur-[1px]" onClick={onClose} />
+    <div className="print-sheet fixed inset-0 z-50 flex justify-end">
+      <div className="print-hide absolute inset-0 bg-black/35 backdrop-blur-[1px]" onClick={onClose} />
       <aside role="dialog" aria-modal="true" className={cx('animate-slide relative flex h-full max-h-dvh w-full flex-col border-l border-line bg-surface shadow-pop', width)}>
         <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-4 sm:px-6">
           <div className="min-w-0">
@@ -378,26 +393,30 @@ export function Drawer({ open, onClose, title, subtitle, children, footer, width
           <IconButton icon={X} label="Close" size="sm" onClick={onClose} />
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">{children}</div>
-        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface-2 px-4 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6">{footer}</div>}
+        {footer && <div className="print-hide flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface-2 px-4 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6">{footer}</div>}
       </aside>
     </div>,
     document.body,
   );
 }
 
-/** "Are you sure?" with an optional reason box. Resolves through onConfirm(reason). */
-export function ConfirmDialog({ open, onClose, onConfirm, title, message, confirmLabel = 'Confirm', tone = 'danger', reason, reasonLabel = 'Reason', reasonPlaceholder }) {
+/**
+ * "Are you sure?" with an optional reason box (`suggestions` fill it with one click). Calls onConfirm(reason) and closes;
+ * if that throws, the error is shown here and the dialog stays open.
+ */
+export function ConfirmDialog({ open, onClose, onConfirm, title, message, confirmLabel = 'Confirm', tone = 'danger', reason, reasonLabel = 'Reason', reasonPlaceholder, suggestions = [] }) {
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
   useEffect(() => { if (open) setText(''); }, [open]);
   const go = async () => {
     setBusy(true);
-    try { await onConfirm(text); onClose(); } catch { /* the caller showed the error; keep the dialog open */ } finally { setBusy(false); }
+    try { await onConfirm(text); onClose(); } catch (e) { toast.error(e.message); } finally { setBusy(false); }
   };
   return (
     <Modal open={open} onClose={onClose} title={title} size="sm"
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant={tone === 'danger' ? 'danger' : 'primary'} loading={busy} disabled={reason && text.trim().length < 3} onClick={go}>{confirmLabel}</Button></>}>
       {message && <p className="text-sm leading-relaxed text-ink-2">{message}</p>}
+      {reason && suggestions.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{suggestions.map(s => <Chip key={s} size="sm" on={text === s} onClick={() => setText(s)}>{s}</Chip>)}</div>}
       {reason && <Field className="mt-4" label={reasonLabel} multiline value={text} onChange={setText} placeholder={reasonPlaceholder} />}
     </Modal>
   );

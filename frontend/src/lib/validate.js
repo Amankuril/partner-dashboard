@@ -24,6 +24,7 @@ export const KIND = {
   ifsc: v => v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11),
   account: v => v.replace(/\D/g, '').slice(0, 18),
   int: v => v.replace(/\D/g, '').slice(0, 6),
+  barcode: v => v.replace(/\D/g, '').slice(0, 14),
   decimal: v => v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 9),
   code: v => v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20),
 };

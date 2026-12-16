@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import AppLayout from './components/layout/AppLayout';
+import ErrorBoundary from './components/ErrorBoundary';
 import { Button, PageLoader, Spinner } from './components/ui';
 import Welcome from './pages/auth/Welcome';
 import Login from './pages/auth/Login';
@@ -39,20 +40,23 @@ function Private() {
       </FullScreen>
     );
   }
-  if (status !== 'authed') return <Navigate to="/" replace state={{ from: loc.pathname }} />;
+  if (status !== 'authed') return <Navigate to="/" replace state={{ from: loc.pathname + loc.search }} />;
   return <AppLayout />;
 }
 
-/** The sign-in pages; a signed-in partner goes straight to the dashboard. */
+/** The sign-in pages; a signed-in partner goes to the page they asked for, else the dashboard. */
 function GuestOnly({ children }) {
   const { status } = useAuth();
+  const loc = useLocation();
   if (status === 'loading') return <FullScreen><Spinner className="size-7" /></FullScreen>;
-  if (status === 'authed') return <Navigate to="/dashboard" replace />;
+  if (status === 'authed') return <Navigate to={loc.state?.from || '/dashboard'} replace />;
   return children;
 }
 
 export default function App() {
+  const loc = useLocation();
   return (
+    <ErrorBoundary resetKey={loc.pathname}>
     <Suspense fallback={<FullScreen><Spinner className="size-7" /></FullScreen>}>
       <Routes>
         <Route path="/" element={<GuestOnly><Welcome /></GuestOnly>} />
@@ -67,5 +71,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
+    </ErrorBoundary>
   );
 }

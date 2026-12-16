@@ -6,6 +6,7 @@ import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useVocab } from '../../lib/vocab';
 import { hhmm } from '../../lib/format';
+import { outletState } from '../../lib/outletState';
 import { Avatar, Badge, Button, Card, ConfirmDialog, ErrorState, Field, Modal, PageHeader, PageLoader, Switch, cx } from '../../components/ui';
 
 export default function Outlets() {
@@ -36,7 +37,7 @@ export default function Outlets() {
       await api(`/outlets/${o.id}/accepting`, { method: 'PATCH', body: { isAcceptingOrders: on } });
       toast.success(on ? `${o.name} is online` : `${o.name} is offline`);
       load();
-      refresh();
+      refresh().catch(() => {});
       window.dispatchEvent(new Event('pd:outlet-changed'));
     } catch (e) { toast.error(e.message); }
   };
@@ -56,7 +57,7 @@ export default function Outlets() {
               <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
               <div className="absolute right-3 top-3 flex gap-1.5">
                 {o.id === outletId && <Badge tone="brand">Current</Badge>}
-                <Badge tone={o.state.live ? 'success' : o.state.reason === 'paused' ? 'warning' : 'neutral'} dot className="bg-surface">{o.state.live ? (o.state.reason === 'rush' ? 'Online · Rush' : 'Online') : o.state.reason === 'paused' ? 'Paused' : 'Offline'}</Badge>
+                <Badge tone={outletState(o.state).tone} dot className="bg-surface">{outletState(o.state).label}</Badge>
               </div>
             </div>
             <div className="relative px-5 pb-5">
@@ -97,7 +98,10 @@ export default function Outlets() {
       </Modal>
       <ConfirmDialog open={!!del} onClose={() => setDel(null)} title="Remove this outlet?" message={`${del?.name} goes offline and is removed from your account. Its past orders stay in your reports.`} confirmLabel="Remove outlet"
         onConfirm={async () => {
-          try { await api(`/outlets/${del.id}`, { method: 'DELETE' }); toast.success('Outlet removed'); await refresh(); load(); } catch (e) { toast.error(e.message); throw e; }
+          await api(`/outlets/${del.id}`, { method: 'DELETE' });
+          toast.success('Outlet removed');
+          await refresh();
+          load();
         }} />
     </div>
   );

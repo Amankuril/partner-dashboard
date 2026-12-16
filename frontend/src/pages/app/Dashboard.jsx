@@ -8,6 +8,7 @@ import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useVocab } from '../../lib/vocab';
 import { inr, number, timeAgo } from '../../lib/format';
+import { outletState } from '../../lib/outletState';
 import { Avatar, Badge, Button, Card, CardHeader, Empty, ErrorState, PageLoader, Progress, Stat, cx } from '../../components/ui';
 import { BarsChart, TrendChart } from '../../components/Charts';
 
@@ -99,7 +100,7 @@ export default function Dashboard() {
       const [finance, insights, orders, outlet, zones, coupons, recent, summary] = await Promise.all([
         api('/finance'), api('/insights?days=7'), api('/orders?limit=1'), api(`/outlets/${current._id}`), api('/zones'), api('/offers/coupons'), api('/orders?limit=6'), api('/outlets/summary'),
       ]);
-      setData({ finance, insights, counts: orders.counts, outlet: outlet.outlet, zones: zones.zones.length, coupons: coupons.coupons.length, recent: recent.orders, summary });
+      setData({ finance, insights, counts: { ...orders.counts, delivered: summary.outlets.find(o => o.id === current._id)?.deliveredToday || 0 }, outlet: outlet.outlet, zones: zones.zones.length, coupons: coupons.coupons.length, recent: recent.orders, summary });
       setError(null);
     } catch (e) { setError(e); }
   };
@@ -111,7 +112,7 @@ export default function Dashboard() {
     return () => { clearInterval(t); window.removeEventListener('pd:outlet-changed', on); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (error) return <ErrorState error={error} onRetry={load} />;
+  if (error && !data) return <ErrorState error={error} onRetry={load} />;
   if (!data) return <PageLoader />;
 
   const { finance, insights } = data;
@@ -223,7 +224,7 @@ export default function Dashboard() {
             </ul>
           ) : (
             <Empty icon={ShoppingBag} title="No orders yet" className="border-t border-line">
-              {data.outlet.isAcceptingOrders ? 'You are online. New orders will ring here and appear in Orders.' : `Go online from the status menu at the top to start receiving orders.`}
+              {data.outlet.state.reason === 'closed' ? 'You are outside your operating hours. Orders start again when you open.' : data.outlet.isAcceptingOrders ? 'You are online. New orders will ring here and appear in Orders.' : `Go online from the status menu at the top to start receiving orders.`}
             </Empty>
           )}
         </Card>
@@ -259,7 +260,7 @@ export default function Dashboard() {
                 <div className="flex items-center gap-2.5">
                   <Avatar src={o.logo || partner.logo} name={o.name} size={30} rounded="rounded-md" />
                   <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-semibold text-ink">{o.name}</p><p className="truncate text-[11px] text-ink-3">{o.city || 'Address not set'}</p></div>
-                  <Badge tone={o.state.live ? 'success' : o.state.reason === 'paused' ? 'warning' : 'neutral'} dot>{o.state.live ? 'Online' : o.state.reason === 'paused' ? 'Paused' : 'Offline'}</Badge>
+                  <Badge tone={outletState(o.state).tone} dot>{outletState(o.state).label}</Badge>
                 </div>
                 <div className="mt-3 grid grid-cols-3 text-center">
                   <div><p className="text-sm font-bold text-ink tnum">{o.ordersToday}</p><p className="text-[11px] text-ink-3">Orders</p></div>

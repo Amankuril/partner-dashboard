@@ -98,8 +98,8 @@ export default function Profile() {
         <Card>
           <CardHeader icon={Landmark} title="Bank account" subtitle={partner.bank.updatedAt ? `Updated ${date(partner.bank.updatedAt)}` : 'Where your payouts go.'} action={<Button size="sm" variant="secondary" onClick={() => setBank(true)}>Change</Button>} />
           <KeyValue className="lg:grid-cols-3" items={[
-            ['Account holder', partner.bank.accountHolderName], ['Bank', partner.bank.bankName], ['Account number', <span className="font-mono">{partner.bank.accountNumberMasked}</span>],
-            ['IFSC', <span className="font-mono">{partner.bank.ifscCode}</span>], ['Type', partner.bank.accountType === 'current' ? 'Current' : 'Savings'], ['UPI', partner.bank.upiId],
+            ['Account holder', partner.bank.accountHolderName], ['Bank', partner.bank.bankName], ['Account number', <span key="acc" className="font-mono">{partner.bank.accountNumberMasked}</span>],
+            ['IFSC', <span key="ifsc" className="font-mono">{partner.bank.ifscCode}</span>], ['Type', partner.bank.accountType === 'current' ? 'Current' : 'Savings'], ['UPI', partner.bank.upiId],
           ]} />
         </Card>
       </div>

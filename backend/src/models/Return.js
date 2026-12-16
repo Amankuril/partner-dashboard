@@ -10,7 +10,7 @@ const returnSchema = new mongoose.Schema(
     orderId: { type: ObjectId, ref: 'Order', required: true },
     orderNumber: String,
     customerName: String,
-    items: [{ _id: false, itemId: ObjectId, name: String, quantity: Number, price: Number }],
+    items: [{ _id: false, itemId: ObjectId, name: String, variantName: String, quantity: Number, price: Number }],
     reason: String,
     photos: [String],
     refundAmount: Number,

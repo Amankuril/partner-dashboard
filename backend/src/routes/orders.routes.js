@@ -5,9 +5,9 @@ import { Order } from '../models/Order.js';
 import { Return } from '../models/Return.js';
 import { Item } from '../models/Item.js';
 import { Partner } from '../models/Partner.js';
-import { StockMovement } from '../models/Misc.js';
 import { WalletTxn } from '../models/Finance.js';
 import { notify } from '../services/notify.js';
+import { restock } from '../services/stock.js';
 
 const r = Router();
 const oid = v => /^[a-f\d]{24}$/i.test(String(v || ''));
@@ -57,39 +57,38 @@ r.get('/orders/:id', ah(async (req, res) => {
 }));
 
 r.patch('/orders/:id/status', ah(async (req, res) => {
-  const o = oid(req.params.id) && (await Order.findOne({ _id: req.params.id, partnerId: req.partner._id }));
+  let o = oid(req.params.id) && (await Order.findOne({ _id: req.params.id, partnerId: req.partner._id }));
   if (!o) throw notFound('Order not found.');
   const to = str(req.body.orderStatus);
   if (!(NEXT[o.orderStatus] || []).includes(to)) throw conflict(`An order that is ${o.orderStatus.replace(/_/g, ' ')} cannot be moved to ${to.replace(/_/g, ' ')}.`, 'BAD_TRANSITION');
   if (to === 'cancelled_by_restaurant' && str(req.body.note).length < 3) throw badRequest('Tell the customer why the order is cancelled.');
-  o.orderStatus = to;
-  o.timeline.push({ status: to, at: new Date(), note: str(req.body.note) });
-  if (to === 'confirmed') o.acceptedAt = new Date();
-  if (to === 'ready_for_pickup') o.readyAt = new Date();
-  if (to === 'cancelled_by_restaurant') {
-    o.cancellationReason = str(req.body.note);
-    // grocery: what was taken from stock for this order goes back on the shelf
-    if (req.partner.type === 'grocery') {
-      for (const line of o.items) {
-        if (!line.itemId || line.isFree) continue;
-        const it = await Item.findById(line.itemId);
-        if (it?.stockQty != null) {
-          const before = it.stockQty;
-          it.stockQty += line.quantity;
-          await it.save();
-          await StockMovement.create({ outletId: o.outletId, itemId: it._id, change: line.quantity, before, after: it.stockQty, source: 'order', note: `Order ${o.orderId} cancelled` });
-        }
-      }
-    }
-  }
+  const now = new Date();
+  const note = str(req.body.note);
+  // The move is claimed in one step: of two clicks (or two open tabs) only one gets through, so the wallet is
+  // credited and the stock put back once.
+  const from = o.orderStatus;
+  const stamp = { confirmed: 'acceptedAt', ready_for_pickup: 'readyAt', delivered: 'deliveredAt' }[to];
+  o = await Order.findOneAndUpdate(
+    { _id: o._id, orderStatus: from },
+    { $set: { orderStatus: to, ...(stamp ? { [stamp]: now } : {}), ...(to === 'cancelled_by_restaurant' ? { cancellationReason: note } : {}) }, $push: { timeline: { status: to, at: now, note } } },
+    { new: true },
+  );
+  if (!o) throw conflict('This order was just updated somewhere else. Refresh to see it.', 'BAD_TRANSITION');
+  // grocery: what was taken from stock for this order goes back on the shelf
+  if (to === 'cancelled_by_restaurant' && req.partner.type === 'grocery') await restock(o.outletId, o.items, 'order', `Order ${o.orderId} cancelled`);
   if (to === 'delivered') {
-    o.deliveredAt = new Date();
-    const p = await Partner.findByIdAndUpdate(req.partner._id, { $inc: { walletBalance: o.partnerEarning } }, { new: true });
+    let p;
+    try {
+      p = await Partner.findByIdAndUpdate(req.partner._id, { $inc: { walletBalance: o.partnerEarning } }, { new: true });
+    } catch (err) {
+      // not credited: put the order back so it can be marked delivered again
+      await Order.updateOne({ _id: o._id }, { $set: { orderStatus: from }, $unset: { deliveredAt: 1 }, $pop: { timeline: 1 } });
+      throw err;
+    }
     await WalletTxn.create({ partnerId: p._id, type: 'credit', amount: o.partnerEarning, reason: 'order', orderId: o._id, note: `Order ${o.orderId}`, balanceAfter: p.walletBalance });
     await Item.updateMany({ _id: { $in: o.items.map(i => i.itemId).filter(Boolean) } }, { $inc: { ordersCount: 1 } });
     await notify(p._id, 'Payment received', `₹${o.partnerEarning.toFixed(2)} for order ${o.orderId} is in your wallet.`, 'payment', '/earnings');
   }
-  await o.save();
   res.json({ order: o });
 }));
 
@@ -103,16 +102,16 @@ r.get('/reviews', ah(async (req, res) => {
   const limit = Math.min(200, Number(req.query.limit) || 50);
   const [rows, agg] = await Promise.all([
     Order.find(q).sort({ 'rating.createdAt': -1 }).limit(limit).select('orderId customerName items rating outletId createdAt').lean(),
-    Order.aggregate([{ $match: { partnerId: req.partner._id, 'rating.value': { $exists: true }, ...(req.query.outlet !== 'all' ? { outletId: req.outlet._id } : {}) } }, { $group: { _id: '$rating.value', n: { $sum: 1 } } }]),
+    Order.aggregate([{ $match: { partnerId: req.partner._id, 'rating.value': { $exists: true }, ...(req.query.outlet !== 'all' ? { outletId: req.outlet._id } : {}) } }, { $group: { _id: '$rating.value', n: { $sum: 1 }, replied: { $sum: { $cond: [{ $gt: ['$rating.reply', ''] }, 1, 0] } } } }]),
   ]);
   const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   agg.forEach(a => { breakdown[a._id] = a.n; });
   const total = Object.values(breakdown).reduce((s, n) => s + n, 0);
   const rating = total ? Object.entries(breakdown).reduce((s, [k, n]) => s + Number(k) * n, 0) / total : 0;
-  const replied = rows.filter(x => x.rating?.reply).length;
+  const replied = agg.reduce((s, a) => s + a.replied, 0); // of every rating, whatever filter the list has
   res.json({
     reviews: rows.map(o => ({ id: String(o._id), orderId: o.orderId, customerName: o.customerName, rating: o.rating.value, comment: o.rating.comment || '', createdAt: o.rating.createdAt || o.createdAt, items: o.items.map(i => i.name), reply: o.rating.reply || '', repliedAt: o.rating.repliedAt || null })),
-    summary: { rating: Math.round(rating * 10) / 10, totalRatings: total, breakdown, replyRate: rows.length ? Math.round((replied / rows.length) * 100) : 0 },
+    summary: { rating: Math.round(rating * 10) / 10, totalRatings: total, breakdown, replyRate: total ? Math.round((replied / total) * 100) : 0 },
   });
 }));
 
@@ -178,23 +177,24 @@ r.patch('/returns/:id/reject', ah(async (req, res) => {
 
 /** The items came back. `restock` puts them back in stock. */
 r.patch('/returns/:id/received', ah(async (req, res) => {
-  const x = await ownReturn(req);
-  if (x.status !== 'approved') throw conflict('Approve the return first.');
-  x.status = 'received';
-  x.restocked = !!req.body.restock;
-  x.history.push({ status: 'received', at: new Date(), note: x.restocked ? 'Restocked' : 'Not restocked' });
-  if (x.restocked) {
-    for (const line of x.items) {
-      const it = line.itemId && (await Item.findById(line.itemId));
-      if (it && it.stockQty != null) {
-        const before = it.stockQty;
-        it.stockQty += line.quantity;
-        await it.save();
-        await StockMovement.create({ outletId: x.outletId, itemId: it._id, change: line.quantity, before, after: it.stockQty, source: 'return', note: `Return for ${x.orderNumber}` });
-      }
-    }
+  const restocked = !!req.body.restock;
+  const own = await ownReturn(req);
+  // claimed in one step, so a double click does not restock twice
+  const x = await Return.findOneAndUpdate(
+    { _id: own._id, status: 'approved' },
+    { $set: { status: 'received', restocked }, $push: { history: { status: 'received', at: new Date(), note: restocked ? 'Restocked' : 'Not restocked' } } },
+    { new: true },
+  );
+  if (!x) throw conflict(own.status === 'requested' ? 'Approve the return first.' : 'This return is already closed.');
+  if (restocked) {
+    // the return lists the product; the order says which variant of it was sold
+    const order = await Order.findById(x.orderId).select('items').lean();
+    const lines = x.items.map(l => {
+      const sold = (order?.items || []).filter(i => String(i.itemId) === String(l.itemId));
+      return { itemId: l.itemId, quantity: l.quantity, variantName: l.variantName || (sold.length === 1 ? sold[0].variantName : undefined) };
+    });
+    await restock(x.outletId, lines, 'return', `Return for ${x.orderNumber}`);
   }
-  await x.save();
   res.json({ return: x });
 }));
 

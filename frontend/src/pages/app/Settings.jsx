@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { BellRing, Monitor, Moon, Palette, Play, Sun, Trash2, Volume2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { SOUNDS, playChime } from '../../lib/sound';
+import { SOUNDS, desktopNotify, playChime } from '../../lib/sound';
 import { Alert, Button, Card, CardHeader, ConfirmDialog, PageHeader, Select, Switch, cx } from '../../components/ui';
 
 function Row({ title, sub, children, inline }) {
@@ -27,12 +27,19 @@ export default function Settings() {
     try { const d = await api('/me/preferences', { method: 'PATCH', body }); setPartner(d.partner); } catch (e) { toast.error(e.message); }
   };
   const setAlert = patch => save({ alertSettings: patch });
+  // saved a moment after the slider stops, however it was moved (mouse, touch or keys)
+  const [volume, setVolume] = useState(a.volume);
+  useEffect(() => {
+    if (volume === a.volume) return undefined;
+    const t = setTimeout(() => setAlert({ volume }), 500);
+    return () => clearTimeout(t);
+  }, [volume]); // eslint-disable-line react-hooks/exhaustive-deps
   const setTheme = m => { setMode(m); save({ themeMode: m }); };
   const askPermission = async () => {
     if (typeof Notification === 'undefined') return;
     const p = await Notification.requestPermission();
     setPerm(p);
-    if (p === 'granted') new Notification('Partner Dashboard', { body: 'Desktop alerts are on. You will see new orders here.' });
+    if (p === 'granted') desktopNotify('Partner Dashboard', 'Desktop alerts are on. You will see new orders here.');
   };
 
   return (
@@ -58,13 +65,13 @@ export default function Settings() {
           <CardHeader icon={BellRing} title="New order alerts" subtitle="How the dashboard tells you about a new order while it is open." />
           <Row title="Alert sound" sub="Plays when a new order arrives.">
             <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1 sm:w-48 sm:flex-none"><Select value={a.sound} onChange={v => { setAlert({ sound: v }); playChime(v, a.volume); }} options={SOUNDS.map(s => ({ value: s.id, label: s.label }))} /></div>
-              <Button variant="secondary" icon={Play} onClick={() => playChime(a.sound, a.volume)}>Test</Button>
+              <div className="min-w-0 flex-1 sm:w-48 sm:flex-none"><Select value={a.sound} onChange={v => { setAlert({ sound: v }); playChime(v, volume); }} options={SOUNDS.map(s => ({ value: s.id, label: s.label }))} /></div>
+              <Button variant="secondary" icon={Play} onClick={() => playChime(a.sound, volume)}>Test</Button>
             </div>
           </Row>
-          <Row title="Volume" sub={`${a.volume}%`}>
+          <Row title="Volume" sub={`${volume}%`}>
             <div className="flex w-full items-center gap-3 sm:w-64"><Volume2 className="size-4 text-ink-3" />
-              <input type="range" min="0" max="100" step="5" defaultValue={a.volume} className="flex-1 accent-[var(--brand)]" onMouseUp={e => setAlert({ volume: Number(e.currentTarget.value) })} onKeyUp={e => setAlert({ volume: Number(e.currentTarget.value) })} />
+              <input type="range" min="0" max="100" step="5" value={volume} aria-label="Alert volume" className="min-w-0 flex-1 accent-[var(--brand)]" onChange={e => setVolume(Number(e.target.value))} />
             </div>
           </Row>
           <Row inline title="Keep ringing" sub="Repeat the sound until you open the order."><Switch checked={!!a.repeat} onChange={v => setAlert({ repeat: v })} /></Row>

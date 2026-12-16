@@ -14,6 +14,8 @@ import { useVocab } from '../../lib/vocab';
 import { api } from '../../api/client';
 import { timeAgo } from '../../lib/format';
 import OrderAlerts from './OrderAlerts';
+import ErrorBoundary from '../ErrorBoundary';
+import { outletState } from '../../lib/outletState';
 
 /** True while the window matches `query` (e.g. desktop width). */
 function useMedia(query) {
@@ -197,6 +199,7 @@ function OutletSwitcher() {
 /** Online / paused / offline for the current outlet, with a timed pause and rush mode. */
 function StatusControl() {
   const { outlet, refresh } = useAuth();
+  const nav = useNavigate();
   const [o, setO] = useState(null);
   const [busy, setBusy] = useState(false);
   const load = async () => { if (outlet) { try { setO((await api(`/outlets/${outlet._id}`)).outlet); } catch { /* shown elsewhere */ } } };
@@ -210,13 +213,13 @@ function StatusControl() {
   const state = o.state?.reason;
   const run = async (fn, msg) => {
     setBusy(true);
-    try { await fn(); await load(); refresh(); window.dispatchEvent(new Event('pd:outlet-changed')); if (msg) toast.success(msg); } catch (e) { toast.error(e.message); } finally { setBusy(false); }
+    try { await fn(); await load(); refresh().catch(() => {}); window.dispatchEvent(new Event('pd:outlet-changed')); if (msg) toast.success(msg); } catch (e) { toast.error(e.message); } finally { setBusy(false); }
   };
   const setOnline = on => run(() => api(`/outlets/${o._id}/accepting`, { method: 'PATCH', body: { isAcceptingOrders: on } }), on ? 'You are online and taking orders' : 'You are offline');
   const pause = m => run(() => api(`/outlets/${o._id}/pause`, { method: 'PATCH', body: { minutes: m } }), m ? `Paused for ${m} minutes` : 'Back online');
   const rush = on => run(() => api(`/outlets/${o._id}/rush`, { method: 'PATCH', body: { active: on, extraMinutes: 15 } }), on ? 'Rush mode on: +15 min on delivery times' : 'Rush mode off');
-  const label = state === 'online' ? 'Online' : state === 'rush' ? 'Online · Rush' : state === 'paused' ? `Paused · until ${new Date(o.pausedUntil).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : 'Offline';
-  const short = state === 'online' || state === 'rush' ? 'Online' : state === 'paused' ? 'Paused' : 'Offline';
+  const label = state === 'paused' ? `Paused · until ${new Date(o.pausedUntil).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : outletState(o.state).label;
+  const short = state === 'online' || state === 'rush' ? 'Online' : state === 'paused' ? 'Paused' : state === 'closed' ? 'Closed' : 'Offline';
   const tone = state === 'online' || state === 'rush' ? 'bg-success' : state === 'paused' ? 'bg-warning' : 'bg-ink-3';
   return (
     <Menu width="w-72" trigger={({ toggle }) => (
@@ -231,6 +234,7 @@ function StatusControl() {
     )}>
       <div className="p-1.5">
         {!o.complete && <p className="mx-1 mb-1.5 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">Finish the {o.type === 'grocery' ? 'store' : 'outlet'} details to go online: {o.missing.join(', ')}.</p>}
+        {state === 'closed' && <p className="mx-1 mb-1.5 rounded-lg bg-surface-2 px-3 py-2 text-xs text-ink-2">Outside your operating hours, so customers cannot order now. <button type="button" data-close onClick={() => nav('/timings')} className="font-medium text-brand-text hover:underline">Edit hours</button></p>}
         {o.isAcceptingOrders ? (
           <>
             <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-3">Take a break</p>
@@ -263,11 +267,11 @@ function NotificationBell({ unread, reloadCounts }) {
     )}>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <p className="text-sm font-semibold text-ink">Notifications</p>
-        {unread > 0 && <button type="button" onClick={async () => { await api('/notifications/read-all', { method: 'PATCH' }); load(); reloadCounts(); }} className="text-xs font-medium text-brand-text hover:underline">Mark all read</button>}
+        {unread > 0 && <button type="button" onClick={async () => { try { await api('/notifications/read-all', { method: 'PATCH' }); load(); reloadCounts(); } catch (e) { toast.error(e.message); } }} className="text-xs font-medium text-brand-text hover:underline">Mark all read</button>}
       </div>
       <div className="max-h-96 overflow-y-auto">
         {items.length ? items.map(n => (
-          <button key={n._id} type="button" data-close onClick={async () => { if (!n.isRead) { await api(`/notifications/${n._id}/read`, { method: 'PATCH' }); reloadCounts(); } nav(n.link || '/notifications'); }}
+          <button key={n._id} type="button" data-close onClick={() => { if (!n.isRead) api(`/notifications/${n._id}/read`, { method: 'PATCH' }).then(reloadCounts).catch(() => {}); nav(n.link || '/notifications'); }}
             className="flex w-full gap-3 border-b border-line px-4 py-3 text-left last:border-0 hover:bg-surface-2">
             <span className={cx('mt-1.5 size-2 shrink-0 rounded-full', n.isRead ? 'bg-transparent' : 'bg-brand')} />
             <span className="min-w-0">
@@ -366,7 +370,7 @@ export default function AppLayout() {
           </div>
         </header>
         <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
-          <Outlet key={outletId} />
+          <ErrorBoundary resetKey={loc.pathname}><Outlet key={outletId} /></ErrorBoundary>
         </main>
       </div>
       <OrderAlerts key={`alerts-${outletId}`} />

@@ -2,11 +2,14 @@
 export const API_URL = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/$/, '');
 
 const KEYS = { token: 'pd.token', outlet: 'pd.outlet' };
+// Each tab works on its own outlet: localStorage only decides where a new tab starts. Reading it on every request would
+// make this tab edit the outlet picked in another one.
+let tabOutlet = localStorage.getItem(KEYS.outlet) || '';
 export const session = {
   get token() { return localStorage.getItem(KEYS.token) || ''; },
   set token(v) { if (v) localStorage.setItem(KEYS.token, v); else localStorage.removeItem(KEYS.token); },
-  get outlet() { return localStorage.getItem(KEYS.outlet) || ''; },
-  set outlet(v) { if (v) localStorage.setItem(KEYS.outlet, v); else localStorage.removeItem(KEYS.outlet); },
+  get outlet() { return tabOutlet; },
+  set outlet(v) { tabOutlet = v || ''; if (v) localStorage.setItem(KEYS.outlet, v); else localStorage.removeItem(KEYS.outlet); },
 };
 
 export class ApiError extends Error {

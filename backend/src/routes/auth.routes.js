@@ -189,7 +189,9 @@ r.post('/register', requireOnboarding, ah(async (req, res) => {
   });
 
   const outletBase = { partnerId: partner._id, type, name: str(b.businessName), outletCode: outletCode(b.businessName), logo: b.logo, description: str(b.description), contactNumber: str(b.primaryContactNumber), email: str(b.ownerEmail), isAcceptingOrders: false };
-  const outlet = await Outlet.create(type === 'grocery'
+  let outlet;
+  try {
+    outlet = await Outlet.create(type === 'grocery'
     ? {
         ...outletBase,
         storeType: b.storeType,
@@ -201,15 +203,17 @@ r.post('/register', requireOnboarding, ah(async (req, res) => {
         isAcceptingOrders: true,
       }
     : outletBase);
+  } catch (err) {
+    // never leave an account without an outlet: the number would be taken and the dashboard unusable
+    await partner.deleteOne();
+    throw err;
+  }
   partner.currentOutletId = outlet._id;
   await partner.save();
 
   await notify(partner._id, 'Welcome aboard!', `${partner.businessName} is approved and live on the Partner Dashboard.`, 'account');
   if (type === 'restaurant') await notify(partner._id, 'Finish your outlet setup', 'Add the address, map pin, cuisines and timings so customers can order from you.', 'system', '/outlets');
-  if (referredBy) {
-    await notify(referredBy, 'A partner joined with your code', `${partner.businessName} signed up using your referral code.`, 'account', '/referral');
-    await Partner.updateOne({ _id: referredBy }, { $inc: { referralCount: 1 } });
-  }
+  if (referredBy) await notify(referredBy, 'A partner joined with your code', `${partner.businessName} signed up using your referral code.`, 'account', '/referral');
 
   res.status(201).json({ status: 'registered', token: signSession(partner), partner: partnerView(partner) });
 }));

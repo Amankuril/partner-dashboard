@@ -4,7 +4,7 @@ import { BadgePercent, Copy, Edit3, Gift, Plus, Repeat2, Ticket, Trash2 } from '
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useVocab } from '../../lib/vocab';
-import { date, inr } from '../../lib/format';
+import { date, inr, ymd } from '../../lib/format';
 import { KIND } from '../../lib/validate';
 import { Alert, Badge, Button, Card, CardHeader, Chip, ConfirmDialog, Drawer, Empty, ErrorState, Field, IconButton, Label, PageHeader, PageLoader, Segmented, Select, Switch, Tabs, cx } from '../../components/ui';
 
@@ -15,8 +15,8 @@ function CouponDrawer({ coupon, onClose, onSaved }) {
   const v = useVocab();
   const editing = coupon && coupon !== 'new';
   const [f, setF] = useState(editing
-    ? { code: coupon.code, title: coupon.title, discountType: coupon.discountType, discountValue: String(coupon.discountValue), minOrderValue: String(coupon.minOrderValue || ''), maxDiscount: coupon.maxDiscount != null ? String(coupon.maxDiscount) : '', usageLimit: coupon.usageLimit != null ? String(coupon.usageLimit) : '', perUserLimit: String(coupon.perUserLimit || 1), outletIds: coupon.outletIds.map(String), customerScope: coupon.customerScope, startDate: coupon.startDate?.slice(0, 10) || '', endDate: coupon.endDate?.slice(0, 10) || '' }
-    : { code: '', title: '', discountType: 'percentage', discountValue: '', minOrderValue: '', maxDiscount: '', usageLimit: '', perUserLimit: '1', outletIds: [], customerScope: 'all', startDate: new Date().toISOString().slice(0, 10), endDate: '' });
+    ? { code: coupon.code, title: coupon.title, discountType: coupon.discountType, discountValue: String(coupon.discountValue), minOrderValue: String(coupon.minOrderValue || ''), maxDiscount: coupon.maxDiscount != null ? String(coupon.maxDiscount) : '', usageLimit: coupon.usageLimit != null ? String(coupon.usageLimit) : '', perUserLimit: String(coupon.perUserLimit || 1), outletIds: coupon.outletIds.map(String), customerScope: coupon.customerScope, startDate: ymd(coupon.startDate || null), endDate: ymd(coupon.endDate || null) }
+    : { code: '', title: '', discountType: 'percentage', discountValue: '', minOrderValue: '', maxDiscount: '', usageLimit: '', perUserLimit: '1', outletIds: [], customerScope: 'all', startDate: ymd(), endDate: '' });
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const set = (k, x) => { setF(p => ({ ...p, [k]: x })); setErrors(p => ({ ...p, [k]: undefined })); };
@@ -52,7 +52,7 @@ function CouponDrawer({ coupon, onClose, onSaved }) {
           <Field label="Total uses" hint="Empty = unlimited" value={f.usageLimit} filter={KIND.int} onChange={x => set('usageLimit', x)} />
           <Field label="Uses per customer" value={f.perUserLimit} filter={KIND.int} onChange={x => set('perUserLimit', x)} />
           <Field label="Starts" type="date" value={f.startDate} onChange={x => set('startDate', x)} />
-          <Field label="Ends" hint="Optional" type="date" value={f.endDate} onChange={x => set('endDate', x)} error={errors.endDate} />
+          <Field label="Ends" hint="Optional" type="date" min={f.startDate || undefined} value={f.endDate} onChange={x => set('endDate', x)} error={errors.endDate} />
         </div>
         <div><Label>Who can use it</Label><Segmented value={f.customerScope} onChange={x => set('customerScope', x)} options={[{ value: 'all', label: 'Everyone' }, { value: 'new', label: 'New customers' }, { value: 'returning', label: 'Returning customers' }]} /></div>
         {outlets.length > 1 && (

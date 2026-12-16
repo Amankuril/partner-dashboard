@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Bike, CheckCircle2, ChefHat, CircleDot, ClipboardList, Clock, MapPin, PackageCheck, Phone, RefreshCw, Search, ShoppingBag, StickyNote, XCircle } from 'lucide-react';
 import { api } from '../../api/client';
+import { useLatest } from '../../hooks/useLatest';
 import { useAuth } from '../../context/AuthContext';
 import { useVocab } from '../../lib/vocab';
 import { dateTime, inr, inr2, time, timeAgo, titleCase } from '../../lib/format';
@@ -20,13 +21,14 @@ const STATUS = {
   cancelled_by_customer: { label: 'Cancelled', tone: 'danger' },
 };
 
+const TABS = ['new', 'preparing', 'ready', 'delivered', 'cancelled'];
 const REJECT_REASONS = ['Item(s) out of stock', 'Kitchen is too busy', 'Closing soon', 'Cannot deliver to this address'];
 
 /** The next button(s) for an order in a given state. */
 function actionsFor(o, v) {
   switch (o.orderStatus) {
     case 'created': return [{ to: 'confirmed', label: 'Accept order', icon: CheckCircle2 }, { to: 'cancelled_by_restaurant', label: 'Reject', variant: 'danger-soft', icon: XCircle, reason: true }];
-    case 'confirmed': return [{ to: 'preparing', label: v.isQc ? 'Start packing' : 'Start preparing', icon: ChefHat }, { to: 'ready_for_pickup', label: 'Mark ready', variant: 'secondary', icon: PackageCheck }];
+    case 'confirmed': return [{ to: 'preparing', label: v.isQc ? 'Start packing' : 'Start preparing', icon: ChefHat }, { to: 'ready_for_pickup', label: 'Mark ready', variant: 'secondary', icon: PackageCheck }, { to: 'cancelled_by_restaurant', label: 'Cancel', variant: 'danger-soft', icon: XCircle, reason: true }];
     case 'preparing': return [{ to: 'ready_for_pickup', label: 'Mark ready for pickup', icon: PackageCheck }, { to: 'cancelled_by_restaurant', label: 'Cancel', variant: 'danger-soft', icon: XCircle, reason: true }];
     case 'ready_for_pickup': return [{ to: 'picked_up', label: 'Handed to delivery partner', icon: Bike }];
     case 'picked_up': return [{ to: 'delivered', label: 'Mark delivered', icon: CheckCircle2 }];
@@ -45,7 +47,7 @@ function OrderDetail({ order, onClose, onChanged }) {
       const d = await api(`/orders/${order._id}/status`, { method: 'PATCH', body: { orderStatus: to, note } });
       toast.success(`Order ${STATUS[to].label.toLowerCase()}`);
       onChanged(d.order);
-    } catch (e) { toast.error(e.message); } finally { setBusy(''); }
+    } finally { setBusy(''); }
   };
   const st = STATUS[order.orderStatus];
   const p = order.pricing;
@@ -54,7 +56,7 @@ function OrderDetail({ order, onClose, onChanged }) {
   return (
     <Drawer open onClose={onClose} title={`Order ${order.orderId}`} subtitle={`${dateTime(order.createdAt)} · ${timeAgo(order.createdAt)}`} width="max-w-2xl"
       footer={actionsFor(order, v).map(a => (
-        <Button key={a.to} variant={a.variant || 'primary'} icon={a.icon} loading={busy === a.to} onClick={() => (a.reason ? setReject(a) : move(a.to))}>{a.label}</Button>
+        <Button key={a.to} variant={a.variant || 'primary'} icon={a.icon} loading={busy === a.to} onClick={() => (a.reason ? setReject(a) : move(a.to).catch(e => toast.error(e.message)))}>{a.label}</Button>
       ))}>
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-2">
@@ -126,8 +128,8 @@ function OrderDetail({ order, onClose, onChanged }) {
         {order.cancellationReason && <p className="text-sm text-danger">Reason: {order.cancellationReason}</p>}
       </div>
       <ConfirmDialog open={!!reject} onClose={() => setReject(null)} title={reject?.label === 'Reject' ? 'Reject this order?' : 'Cancel this order?'}
-        message={<>The customer is told right away and refunded. <span className="mt-2 flex flex-wrap gap-1.5">{REJECT_REASONS.map(r => <span key={r} className="rounded-full bg-surface-3 px-2 py-0.5 text-xs">{r}</span>)}</span></>}
-        reason reasonLabel="Reason for the customer" reasonPlaceholder="e.g. Item(s) out of stock" confirmLabel="Reject order"
+        message="The customer is told right away and refunded." suggestions={REJECT_REASONS}
+        reason reasonLabel="Reason for the customer" reasonPlaceholder="e.g. Item(s) out of stock" confirmLabel={reject?.label === 'Reject' ? 'Reject order' : 'Cancel order'}
         onConfirm={note => move('cancelled_by_restaurant', note)} />
     </Drawer>
   );
@@ -137,7 +139,8 @@ export default function Orders() {
   const v = useVocab();
   const { outlets } = useAuth();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('status') || 'new';
+  const tab = TABS.includes(params.get('status')) ? params.get('status') : 'new';
+  const latest = useLatest();
   const [scope, setScope] = useState('this');
   const [q, setQ] = useState('');
   const [data, setData] = useState(null);
@@ -146,7 +149,8 @@ export default function Orders() {
 
   const path = useMemo(() => `/orders?status=${tab}${scope === 'all' ? '&outlet=all' : ''}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`, [tab, scope, q]);
   const load = async () => {
-    try { setData(await api(path)); setError(null); } catch (e) { setError(e); }
+    const current = latest();
+    try { const d = await api(path); if (current()) { setData(d); setError(null); } } catch (e) { if (current()) setError(e); }
   };
   useEffect(() => {
     const t0 = setTimeout(load, q ? 300 : 0);

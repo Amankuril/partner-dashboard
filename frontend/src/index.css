@@ -206,3 +206,13 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.4; }
 .animate-in { animation: pd-in 0.18s ease-out; }
 @keyframes pd-slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .animate-slide { animation: pd-slide 0.2s ease-out; }
+
+/* printing with a drawer open (a monthly statement) prints the drawer alone, at full length */
+@media print {
+  .print-hide { display: none !important; }
+  body:has(> .print-sheet) { overflow: visible !important; }
+  body:has(> .print-sheet) > #root { display: none; }
+  .print-sheet { position: static; display: block; }
+  .print-sheet > aside { height: auto; max-width: none; max-height: none; border: 0; box-shadow: none; }
+  .print-sheet > aside > div { overflow: visible; }
+}

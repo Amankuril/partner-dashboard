@@ -33,6 +33,16 @@ export function AuthProvider({ children }) {
     if (session.token) load().catch(e => (e.status === 401 ? signOut() : setState(s => ({ ...s, status: 'error', error: e.message }))));
   }, [load, signOut]);
 
+  // signing out or in to another account in one tab applies to the others
+  useEffect(() => {
+    const on = e => {
+      if (e.key !== 'pd.token') return;
+      if (e.newValue) load().catch(() => {}); else signOut();
+    };
+    window.addEventListener('storage', on);
+    return () => window.removeEventListener('storage', on);
+  }, [load, signOut]);
+
   const signIn = useCallback(async token => {
     session.token = token;
     session.outlet = '';

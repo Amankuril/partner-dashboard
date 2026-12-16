@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { ArrowLeft, ArrowRight, Camera, Check, Clock, CloudCheck, CreditCard, Landmark, MapPin, Moon, Receipt, ShieldCheck, Store, Sun, User } from 'lucide-react';
 import { Logo } from '../../components/layout/AuthLayout';
 import { Alert, Button, Card, CardHeader, Checkbox, Chip, Field, IconButton, Label, Segmented, cx } from '../../components/ui';
 import { ImageUpload, MultiImageUpload } from '../../components/ui/ImageUpload';
 import MapPicker from '../../components/MapPicker';
-import { drafts, onboarding, onboardingUploader, register } from '../../api/onboarding';
+import { drafts, invite, onboarding, onboardingUploader, register } from '../../api/onboarding';
 import { useAuth } from '../../context/AuthContext';
 import { useConfig } from '../../context/ConfigContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -146,6 +146,7 @@ function Review({ f, type }) {
 export default function Register() {
   const { type } = useParams();
   const nav = useNavigate();
+  const loc = useLocation();
   const { signIn } = useAuth();
   const { isDark, toggle } = useTheme();
   const config = useConfig();
@@ -158,7 +159,7 @@ export default function Register() {
 
   const saved = useMemo(() => (valid ? drafts.load(type, session.phone) : null), [valid, type, session?.phone]);
   const [step, setStep] = useState(saved?.step || 0);
-  const [f, setF] = useState(() => ({ ...EMPTY, primaryContactNumber: session?.phone || '', ...(saved?.data || {}), confirmAccount: saved?.data?.accountNumber || '' }));
+  const [f, setF] = useState(() => ({ ...EMPTY, primaryContactNumber: session?.phone || '', ...(saved?.data || {}), referralCode: saved?.data?.referralCode || invite.get(), confirmAccount: saved?.data?.accountNumber || '' }));
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [savedAt, setSavedAt] = useState(saved?.savedAt || null);
@@ -197,13 +198,15 @@ export default function Register() {
       return toast.error(Object.values(e)[0]);
     }
     setBusy(true);
+    // signing in redirects off this page at once (GuestOnly), so say beforehand where to
+    nav(loc.pathname, { replace: true, state: { from: '/dashboard?welcome=1' } });
     try {
       const d = await register(session.token, payload(f, type));
       drafts.clear(type, session.phone);
       onboarding.clear();
+      invite.clear();
       await signIn(d.token);
       toast.success('Your account is approved and live!');
-      nav('/dashboard?welcome=1', { replace: true });
     } catch (err) {
       if (err.fields && Object.keys(err.fields).length) {
         setErrors(err.fields);

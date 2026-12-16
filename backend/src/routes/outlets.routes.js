@@ -8,6 +8,7 @@ import { zoneFor } from '../lib/geo.js';
 import { outletCode } from '../services/codes.js';
 import { notify } from '../services/notify.js';
 import { istDay, istStart } from '../lib/dates.js';
+import { hoursOn, isOpenAt } from '../services/hours.js';
 
 const r = Router();
 const OPEN = ['created', 'confirmed', 'preparing', 'ready_for_pickup'];
@@ -25,6 +26,7 @@ export function liveState(o) {
   const paused = o.pausedUntil && o.pausedUntil > new Date();
   if (!o.isAcceptingOrders) return { live: false, reason: 'offline' };
   if (paused) return { live: false, reason: 'paused', until: o.pausedUntil };
+  if (!isOpenAt(o)) return { live: false, reason: 'closed' };
   return { live: true, reason: o.rushMode?.active ? 'rush' : 'online' };
 }
 
@@ -51,13 +53,14 @@ r.get('/summary', ah(async (req, res) => {
     { $group: {
       _id: '$outletId',
       ordersToday: { $sum: 1 },
+      deliveredToday: { $sum: { $cond: [{ $eq: ['$orderStatus', 'delivered'] }, 1, 0] } },
       revenueToday: { $sum: { $cond: [{ $eq: ['$orderStatus', 'delivered'] }, '$pricing.subtotal', 0] } },
       earningToday: { $sum: { $cond: [{ $eq: ['$orderStatus', 'delivered'] }, '$partnerEarning', 0] } },
       waiting: { $sum: { $cond: [{ $in: ['$orderStatus', OPEN] }, 1, 0] } },
     } },
   ]);
   const by = Object.fromEntries(rows.map(x => [String(x._id), x]));
-  const list = outlets.map(o => ({ id: String(o._id), name: o.name, city: o.city, area: o.area, logo: o.logo, state: liveState(o), complete: o.missingFields().length === 0, ordersToday: by[o._id]?.ordersToday || 0, revenueToday: by[o._id]?.revenueToday || 0, earningToday: by[o._id]?.earningToday || 0, waiting: by[o._id]?.waiting || 0 }));
+  const list = outlets.map(o => ({ id: String(o._id), name: o.name, city: o.city, area: o.area, logo: o.logo, state: liveState(o), complete: o.missingFields().length === 0, ordersToday: by[o._id]?.ordersToday || 0, deliveredToday: by[o._id]?.deliveredToday || 0, revenueToday: by[o._id]?.revenueToday || 0, earningToday: by[o._id]?.earningToday || 0, waiting: by[o._id]?.waiting || 0 }));
   const totals = list.reduce((t, x) => ({ ordersToday: t.ordersToday + x.ordersToday, revenueToday: t.revenueToday + x.revenueToday, earningToday: t.earningToday + x.earningToday, waiting: t.waiting + x.waiting, live: t.live + (x.state.live ? 1 : 0) }), { ordersToday: 0, revenueToday: 0, earningToday: 0, waiting: 0, live: 0 });
   res.json({ outlets: list, totals });
 }));
@@ -75,6 +78,10 @@ function checkOutlet(b, type) {
   if (b.estimatedDeliveryTimeMinutes !== undefined && !(num(b.estimatedDeliveryTimeMinutes) >= 5 && num(b.estimatedDeliveryTimeMinutes) <= 180)) e.estimatedDeliveryTimeMinutes = 'Enter minutes between 5 and 180.';
   if (b.preparationTimeMinutes !== undefined && b.preparationTimeMinutes !== '' && !(num(b.preparationTimeMinutes) >= 1 && num(b.preparationTimeMinutes) <= 120)) e.preparationTimeMinutes = 'Enter minutes between 1 and 120.';
   if (b.deliveryRadiusKm !== undefined && b.deliveryRadiusKm !== '' && !(num(b.deliveryRadiusKm) > 0 && num(b.deliveryRadiusKm) <= 30)) e.deliveryRadiusKm = 'Enter a radius up to 30 km.';
+  for (const [k, label] of [['minOrderValue', 'minimum order'], ['packagingCharge', 'packaging charge']]) if (b[k] !== undefined && num(b[k]) < 0) e[k] = `The ${label} cannot be negative.`;
+  const lat = optNum(b.latitude);
+  const lng = optNum(b.longitude);
+  if ((lat != null && Math.abs(lat) > 90) || (lng != null && Math.abs(lng) > 180)) e.location = 'Pin the outlet on the map.';
   if (b.delivery === false && b.pickup === false) e.delivery = 'Offer delivery, pickup or both.';
   if (type === 'restaurant' && b.cuisines !== undefined && !arr(b.cuisines).length) e.cuisines = 'Pick at least one cuisine.';
   if (b.openDays !== undefined && !arr(b.openDays).every(d => DAYS.includes(d))) e.openDays = 'Unknown day.';
@@ -83,19 +90,35 @@ function checkOutlet(b, type) {
 
 const FIELDS = ['name', 'logo', 'images', 'description', 'addressLine1', 'area', 'landmark', 'city', 'state', 'pincode', 'formattedAddress', 'latitude', 'longitude', 'openingTime', 'closingTime', 'openDays', 'isVeg', 'cuisines', 'menuImages', 'estimatedDeliveryTimeMinutes', 'preparationTimeMinutes', 'deliveryRadiusKm', 'delivery', 'pickup', 'contactNumber', 'email', 'minOrderValue', 'packagingCharge'];
 
+const LIMITS = { images: 10, menuImages: 10, openDays: 7, cuisines: 30 };
+
+/** Carries a change of the general hours into the per-day schedule; days with hours of their own keep them. */
+function syncTimings(o, before) {
+  if (!o.outletTimings) return;
+  o.outletTimings = Object.fromEntries(DAYS.map(d => {
+    const h = { ...before.days[d] };
+    if (h.openingTime === before.openingTime && h.closingTime === before.closingTime) Object.assign(h, { openingTime: o.openingTime, closingTime: o.closingTime });
+    if (o.openDays.includes(d) !== before.openDays.includes(d)) h.isOpen = o.openDays.includes(d);
+    return [d, h];
+  }));
+  o.markModified('outletTimings');
+}
+
 async function apply(o, b, partnerId) {
+  const before = { openingTime: o.openingTime, closingTime: o.closingTime, openDays: [...o.openDays], days: Object.fromEntries(DAYS.map(d => [d, hoursOn(o, d)])) };
   for (const k of FIELDS) {
     if (b[k] === undefined) continue;
-    if (['images', 'menuImages', 'openDays', 'cuisines'].includes(k)) o[k] = arr(b[k]).slice(0, 10);
+    if (LIMITS[k]) o[k] = arr(b[k]).slice(0, LIMITS[k]);
     else if (['latitude', 'longitude'].includes(k)) o[k] = optNum(b[k]);
-    else if (['estimatedDeliveryTimeMinutes', 'preparationTimeMinutes', 'deliveryRadiusKm', 'minOrderValue', 'packagingCharge'].includes(k)) o[k] = num(b[k]);
+    else if (['estimatedDeliveryTimeMinutes', 'preparationTimeMinutes', 'deliveryRadiusKm', 'minOrderValue', 'packagingCharge'].includes(k)) o[k] = num(b[k], k === 'minOrderValue' || k === 'packagingCharge' ? 0 : o[k]); // an empty box keeps the value
     else if (['isVeg', 'delivery', 'pickup'].includes(k)) o[k] = bool(b[k]);
     else o[k] = typeof b[k] === 'string' ? b[k].trim() : b[k];
   }
+  syncTimings(o, before);
   if (b.latitude !== undefined || b.longitude !== undefined || b.zoneId !== undefined) {
     const zones = await Zone.find({ partnerId, isActive: true }).lean();
     const wanted = b.zoneId ? zones.find(z => String(z._id) === String(b.zoneId)) : null;
-    o.zoneId = (wanted || zoneFor(zones, o.latitude, o.longitude))?._id || null;
+    o.zoneId = (wanted || zoneFor(zones, o.latitude, o.longitude, o.zoneId))?._id || null;
   }
 }
 
@@ -132,7 +155,7 @@ r.delete('/:id', ah(async (req, res) => {
   const o = await own(req);
   const count = await Outlet.countDocuments({ partnerId: req.partner._id, deletedAt: null });
   if (count <= 1) throw conflict('You need at least one outlet.', 'LAST_OUTLET');
-  if (await Order.exists({ outletId: o._id, orderStatus: { $in: OPEN } })) throw conflict('This outlet has open orders. Finish them first.', 'OPEN_ORDERS');
+  if (await Order.exists({ outletId: o._id, orderStatus: { $in: [...OPEN, 'picked_up'] } })) throw conflict('This outlet has open orders. Finish them first.', 'OPEN_ORDERS');
   o.deletedAt = new Date();
   o.isAcceptingOrders = false;
   await o.save();
@@ -178,7 +201,7 @@ r.patch('/:id/rush', ah(async (req, res) => {
 /** Hours for each day of the week, and holidays. */
 r.get('/:id/timings', ah(async (req, res) => {
   const o = await own(req);
-  const timings = o.outletTimings || Object.fromEntries(DAYS.map(d => [d, { isOpen: o.openDays.includes(d), openingTime: o.openingTime, closingTime: o.closingTime }]));
+  const timings = Object.fromEntries(DAYS.map(d => [d, hoursOn(o, d)]));
   res.json({ outletTimings: timings, holidays: o.holidays || [], isAcceptingOrders: o.isAcceptingOrders });
 }));
 
@@ -200,7 +223,7 @@ r.put('/:id/timings', ah(async (req, res) => {
   if (Array.isArray(req.body.holidays)) o.holidays = req.body.holidays.filter(h => /^\d{4}-\d{2}-\d{2}$/.test(h)).slice(0, 60);
   o.markModified('outletTimings');
   await o.save();
-  res.json({ outletTimings: o.outletTimings, holidays: o.holidays });
+  res.json({ outletTimings: o.outletTimings, holidays: o.holidays, state: liveState(o) });
 }));
 
 export default r;

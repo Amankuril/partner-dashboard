@@ -50,7 +50,14 @@ r.post('/withdraw', ah(async (req, res) => {
   // the balance is taken in one step, so two requests at once cannot both spend it
   const updated = await Partner.findOneAndUpdate({ _id: p._id, walletBalance: { $gte: amount } }, { $inc: { walletBalance: -amount, pendingWithdrawal: amount } }, { new: true });
   if (!updated) throw badRequest(`Your wallet has ₹${p.walletBalance.toFixed(2)}. Enter that or less.`);
-  const w = await Withdrawal.create({ partnerId: p._id, amount, reference: `WD${Date.now().toString().slice(-8)}${randomCode(3)}`, bank: { bankName: p.bankName, accountLast4: p.accountNumber.slice(-4), ifscCode: p.ifscCode } });
+  let w;
+  try {
+    w = await Withdrawal.create({ partnerId: p._id, amount, reference: `WD${Date.now().toString().slice(-8)}${randomCode(3)}`, bank: { bankName: p.bankName, accountLast4: p.accountNumber.slice(-4), ifscCode: p.ifscCode } });
+  } catch (err) {
+    // no request was recorded, so the money goes back in the wallet
+    await Partner.updateOne({ _id: p._id }, { $inc: { walletBalance: amount, pendingWithdrawal: -amount } });
+    throw err;
+  }
   await WalletTxn.create({ partnerId: p._id, type: 'debit', amount, reason: 'withdrawal', withdrawalId: w._id, note: `Withdrawal ${w.reference}`, balanceAfter: updated.walletBalance });
   await notify(p._id, 'Withdrawal requested', `₹${amount.toFixed(2)} will reach ${p.bankName} •••• ${p.accountNumber.slice(-4)} in 1 to 2 working days.`, 'payment', '/earnings');
   res.status(201).json({ withdrawal: w, walletBalance: updated.walletBalance });
@@ -66,6 +73,7 @@ r.get('/invoices', ah(async (req, res) => {
   const months = Math.min(24, Math.max(1, Number(req.query.months) || 6));
   const rules = await rulesFor(p.type);
   const now = monthKey();
+  const joined = monthKey(p.createdAt);
   const list = [];
   for (let i = 0; i < months; i++) {
     const d = new Date(Date.UTC(Number(now.slice(0, 4)), Number(now.slice(5, 7)) - 1 - i, 1));
@@ -73,6 +81,7 @@ r.get('/invoices', ah(async (req, res) => {
     const from = `${key}-01`;
     const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
     const t = await totals(orderMatch(p._id, null, from, last));
+    if (key < joined && !t.orders) break; // nothing to state before the partner joined
     const gstOnCommission = Math.round(t.commission * rules.tax.gstOnCommissionPercent) / 100;
     const tds = Math.round(t.sales * rules.tax.tdsPercent) / 100;
     list.push({
